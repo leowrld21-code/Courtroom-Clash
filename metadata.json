@@ -1,0 +1,6 @@
+{
+  "name": "Bench & Bar",
+  "description": "A 3-player local courtroom game where Plaintiff and Defense receive confidential briefs and evidence before arguing their case before the presiding Judge.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
