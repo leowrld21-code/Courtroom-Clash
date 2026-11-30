@@ -12,9 +12,85 @@ interface ImprovSeed {
   pVulns: string[];
   dVulns: string[];
   standards: { name: string; desc: string }[];
+  statutes: { code: string; title: string; summary: string }[];
 }
 
 const SEEDS: Record<CaseTone, ImprovSeed> = {
+  Criminal: {
+    titles: [
+      'People v. Vance: Murder in the Wine Cellar',
+      'State v. Cross: The Midnight Dockside Shooting',
+      'People v. Navarro: Poison at the Charity Gala',
+      'State v. Mercer: The Sabotaged Brake Line Homicide',
+    ],
+    plaintiffClients: [
+      'People of the State (DA Elena Ortiz)',
+      'State Homicide Division (ADA Marcus Vance)',
+      'Special Crimes Prosecutor Rachel Kim',
+    ],
+    defenseClients: [
+      'Julian Vance (Defendant)',
+      'Devon Cross (Defendant)',
+      'Dr. Clara Navarro (Defendant)',
+    ],
+    claims: [
+      'First-Degree Premeditated Murder (Cal. Penal Code § 187)',
+      'Second-Degree Murder vs. Self-Defense (Penal Code § 197)',
+      'Felony Murder & Reckless Endangerment (MPC § 210.2)',
+    ],
+    reliefs: [
+      'Life Imprisonment Without Parole',
+      '15-to-Life Conviction vs. Acquittal',
+      'Felony Manslaughter Conviction (8–12 Years)',
+    ],
+    incidents: [
+      'At 11:42 PM, a fatal gunshot echoed inside a locked estate study seconds after a heated confrontation over an inheritance codicil.',
+      'Toxicology detected a lethal dose of sedative inside a private decanter poured minutes before the victim collapsed.',
+      'Security cameras caught Defendant exiting the alley 90 seconds before first responders found the fatal blunt-force weapon.',
+    ],
+    pFactsPool: [
+      'Ballistics and forensic residue tie Defendant’s registered glove box or locker directly to the fatal weapon.',
+      'Three sworn witnesses overheard Defendant threaten the victim hours earlier over an imminent fraud disclosure.',
+      'Defendant’s alibi timeline has an unexplained 14-minute gap during the exact autopsy window.',
+      'Cell-tower telemetry places Defendant two blocks from the scene despite claiming to be asleep at home.',
+    ],
+    dFactsPool: [
+      'Defendant sustained a documented defensive forearm bruise consistent with warding off an unprovoked attack.',
+      'A rear service entrance keypad had an override code known to two other estate employees with financial motive.',
+      'The medical examiner’s impact angle better fits a left-handed assailant—whereas Defendant is strictly right-handed.',
+      'Defendant dialed 911 immediately after discovering the body, though hesitated 4 minutes in shock.',
+    ],
+    pVulns: [
+      'No eyewitness saw Defendant pull the trigger, and the primary detective skipped dusting the rear terrace latch.',
+      'The forensic lab took 11 hours to refrigerate the blood sample, raising contamination questions.',
+    ],
+    dVulns: [
+      'Defendant wiped down a doorknob with their sleeve before running out the back stairs.',
+      'Defendant lied to the responding officer during the first 3 minutes about visiting the victim earlier that evening.',
+    ],
+    standards: [
+      {
+        name: 'Beyond a Reasonable Doubt (Criminal Standard)',
+        desc: 'The State must exclude every reasonable innocent explanation; credible alternate suspects compel acquittal.',
+      },
+      {
+        name: 'Justifiable Homicide / Self-Defense Burden (§ 197)',
+        desc: 'Once self-defense is plausibly raised, Prosecution must disprove imminent fear of death beyond a reasonable doubt.',
+      },
+    ],
+    statutes: [
+      {
+        code: 'Cal. Penal Code § 187(a)',
+        title: 'Murder & Malice Aforethought',
+        summary: 'Unlawful killing of a human being with express or implied malice aforethought.',
+      },
+      {
+        code: 'Cal. Penal Code § 197(3)',
+        title: 'Justifiable Homicide (Self-Defense)',
+        summary: 'Homicide is lawful when resisting an imminent threat of death or great bodily harm with proportional force.',
+      },
+    ],
+  },
   Everyday: {
     titles: [
       'The Great Rooftop Grill Smoke-Out',
@@ -75,6 +151,18 @@ const SEEDS: Record<CaseTone, ImprovSeed> = {
       {
         name: 'Reasonable Neighbor & Comparative Fault',
         desc: 'Weigh whether both neighbors contributed to the escalation and split or dismiss damages.',
+      },
+    ],
+    statutes: [
+      {
+        code: 'Restatement (Second) of Torts § 282',
+        title: 'Ordinary Negligence & Reasonable Care',
+        summary: 'Duty to act as a reasonably prudent neighbor and avoid foreseeable property harm.',
+      },
+      {
+        code: 'Civil Code § 1714 (Comparative Fault)',
+        title: 'Shared Responsibility Reduction',
+        summary: 'Damages are reduced or barred proportionally to Plaintiff’s own careless contribution.',
       },
     ],
   },
@@ -140,6 +228,18 @@ const SEEDS: Record<CaseTone, ImprovSeed> = {
         desc: 'Any plausible, innocent explanation supported by logs defeats conviction.',
       },
     ],
+    statutes: [
+      {
+        code: '18 U.S.C. § 1343 / Fraudulent Misrepresentation',
+        title: 'Material Deception & Intent',
+        summary: 'Knowingly falsifying records or concealing material breaches to gain financial advantage.',
+      },
+      {
+        code: 'Fiduciary Duty & Corporate Loyalty (§ 309)',
+        title: 'Duty of Good Faith & Fair Dealing',
+        summary: 'Officers and partners must act honestly and preserve confidential corporate assets.',
+      },
+    ],
   },
   SciFiFantasy: {
     titles: [
@@ -203,6 +303,18 @@ const SEEDS: Record<CaseTone, ImprovSeed> = {
         desc: 'Weigh the rune logs, witness credibility, and fine-print waivers fairly.',
       },
     ],
+    statutes: [
+      {
+        code: 'Intergalactic & Arcane Strict Liability § 9',
+        title: 'Hazardous Portal & Cauldron Duty',
+        summary: 'Operators of arcane or quantum machinery bear strict liability unless assumption of risk is proven.',
+      },
+      {
+        code: 'Guild Consumer Charter Art. 4',
+        title: 'Unconscionable Fine-Print Waiver Bar',
+        summary: 'Hidden scroll waivers cannot excuse gross negligence or defective safety runes.',
+      },
+    ],
   },
 };
 
@@ -240,17 +352,45 @@ export function generateImprovCase(tone: CaseTone): CaseFile {
     id,
     docketNumber,
     title,
-    category: tone === 'Drama' ? 'Improv Drama' : tone === 'SciFiFantasy' ? 'Sci-Fi & Fantasy' : 'Everyday Improv',
+    category:
+      tone === 'Criminal'
+        ? 'Murder & Criminal'
+        : tone === 'Drama'
+          ? 'Improv Drama'
+          : tone === 'SciFiFantasy'
+            ? 'Sci-Fi & Fantasy'
+            : 'Everyday Improv',
     tone,
     difficulty: 'Wildcard',
     isGenerated: true,
-    publicSummary: `${pClient} brings a claim against ${dClient} for ${claim.toLowerCase()}. ${incident}`,
+    publicSummary: `${pClient} brings a case against ${dClient} for ${claim.toLowerCase()}. ${incident}`,
     claimOrCharge: claim,
     reliefSought: relief,
+    statutes: seed.statutes,
+    witnesses: [
+      {
+        id: `${id}-w1`,
+        name: tone === 'Criminal' ? 'Det. Nora Alvarez' : 'Samir Patel',
+        role: tone === 'Criminal' ? 'Lead Investigator' : 'Neutral Eyewitness',
+        side: 'plaintiff',
+        publicSummary: `Observed the primary timeline and backs ${pClient}’s initial report.`,
+        directTestimony: pFacts[0] || 'Sworn testimony supporting Plaintiff’s core timeline.',
+        crossExamHook: `Admits missing a key detail: ${pVuln}`,
+      },
+      {
+        id: `${id}-w2`,
+        name: tone === 'Criminal' ? 'Dr. Marcus Lin' : 'Jordan Vance',
+        role: tone === 'Criminal' ? 'Forensic Examiner' : 'Technical Consultant',
+        side: 'defense',
+        publicSummary: `Audited physical logs and raises ${dClient}’s counter-explanation.`,
+        directTestimony: dFacts[0] || 'Sworn testimony supporting Defense’s alternate cause.',
+        crossExamHook: `Must explain Defense’s weak spot: ${dVuln}`,
+      },
+    ],
     plaintiff: {
-      partyLabel: 'Plaintiff Counsel',
+      partyLabel: tone === 'Criminal' ? 'Prosecution' : 'Plaintiff Counsel',
       clientName: pClient,
-      objective: `Convince the Judge that ${dClient} is liable for ${claim.toLowerCase()} and award ${relief}.`,
+      objective: `Convince the Judge that ${dClient} is responsible for ${claim.toLowerCase()} and secure ${relief}.`,
       confidentialFacts: pFacts,
       vulnerability: pVuln,
       exhibits: [
@@ -352,6 +492,12 @@ export function generateImprovCase(tone: CaseTone): CaseFile {
           'Judgment for Defense — Shared Fault Bars Recovery',
         ],
       },
+    },
+    lateDiscovery: {
+      code: 'Court Exhibit C-1',
+      title: 'Neutral Court Inspector Addendum',
+      summary: `An independent inspector just flagged a late log tying ${pClient}’s slip-up ("${pVuln}") directly to ${dClient}’s lapse ("${dVuln}").`,
+      impactNote: 'Dropped right before Closing—both sides must address this shared complication.',
     },
     hiddenTruth: `Improv Reveal: Both sides exaggerated! Plaintiff’s vulnerability (${pVuln}) collided directly with Defense’s slip-up (${dVuln}).`,
   };

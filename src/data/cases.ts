@@ -1,6 +1,8 @@
 import type { CaseFile } from '../types/game.ts';
+import { MURDER_CRIMINAL_CASES } from './murderCases.ts';
+import { CASE_ENRICHMENTS } from './caseEnrichments.ts';
 
-export const CURATED_CASES: CaseFile[] = [
+const ORIGINAL_CASES: CaseFile[] = [
   {
     id: 'sourdough-sabotage',
     docketNumber: '26-CV-014',
@@ -147,6 +149,13 @@ export const CURATED_CASES: CaseFile[] = [
           'Judgment for Defense — Comparative Negligence Bars Recovery',
         ],
       },
+    },
+    lateDiscovery: {
+      code: 'Court Exhibit C-1',
+      title: 'Forensic Residue Swab (Basement Rack)',
+      summary:
+        'City lab swab from the outside rim of Henrietta’s crock detected trace limonene terpene from pine-lemon floor sanitizer—zero boiler sulfamic acid.',
+      impactNote: 'Drops right before Closing: forces both sides to reconcile the lemon cleaner clue.',
     },
     hiddenTruth:
       'Defense’s descaler never touched the jar. Moreau’s own delivery driver splashed lemon floor sanitizer into Henrietta at 11:48 PM, which also explains the 2.4 pH reading—though Defense did violate health logging rules.',
@@ -298,6 +307,13 @@ export const CURATED_CASES: CaseFile[] = [
         ],
       },
     },
+    lateDiscovery: {
+      code: 'Court Exhibit C-1',
+      title: 'Black-Box Altitude & Lidar Telemetry Dump',
+      summary:
+        'FAA micro-card confirms TacoDart Unit #44 crossed 412 Maple St 14 feet laterally off-route, AND its lateral collision radar was capped at 60% range.',
+      impactNote: 'Forces Defense to explain off-route drift while Plaintiff explains the tether height.',
+    },
     hiddenTruth:
       'Both parties cut corners: Plaintiff’s unlit 9-foot helium swan whipped sideways across the property line in a wind gust, AND TacoDart had quietly throttled its lidar range to save battery life.',
   },
@@ -446,6 +462,13 @@ export const CURATED_CASES: CaseFile[] = [
           'Not Guilty — Reasonable Doubt Established',
         ],
       },
+    },
+    lateDiscovery: {
+      code: 'Court Exhibit C-1',
+      title: 'Roastery Counter Fingerprint Lift',
+      summary:
+        'Forensic powder on the dry upper counter shows Devon’s thumbprint on the Geisha bean tins AFTER the floor valve had already been shut off.',
+      impactNote: 'Tests whether rescuing the beans turned into a split-second temptation.',
     },
     hiddenTruth:
       'Devon genuinely rushed over to shut off the leaking pipe—but once inside and seeing Leo’s championship Geisha beans sitting on the dry counter, he briefly got tempted, picked them up, and heard sirens just as he hesitated near the exit.',
@@ -596,6 +619,13 @@ export const CURATED_CASES: CaseFile[] = [
         ],
       },
     },
+    lateDiscovery: {
+      code: 'Court Exhibit C-1',
+      title: 'Admin Portal Audit & Firmware Timestamp',
+      summary:
+        'Server logs confirm "Open-Window Eco Lock" triggered automatically at 2:45 PM daily, AND Arthur manually clicked "Ignore Ticket" four times without replying.',
+      impactNote: 'Highlights automated cause versus landlord bad-faith silence.',
+    },
     hiddenTruth:
       'The firmware really did auto-lock the thermostat because Sam kept cracking the balcony door for hours to vent kombucha vinegar fumes—but Arthur secretly enjoyed letting them shiver for two weeks without answering their tickets.',
   },
@@ -745,6 +775,13 @@ export const CURATED_CASES: CaseFile[] = [
         ],
       },
     },
+    lateDiscovery: {
+      code: 'Court Exhibit C-1',
+      title: 'IT Helpdesk Ticket #4409 ("Vault Portal 500 Error")',
+      summary:
+        'Internal IT log proves Veridian’s official Legal Whistleblower Vault returned server errors all Tuesday—right before Nora used her personal USB.',
+      impactNote: 'Explains why Nora bypassed the broken company portal before Closing.',
+    },
     hiddenTruth:
       'Nora genuinely wanted to expose the bias bug AND was interviewing at ApexLend—she took the USB strictly as whistleblower insurance, while Veridian’s VP panic-deleted logs to hide the bug from auditors.',
   },
@@ -893,6 +930,13 @@ export const CURATED_CASES: CaseFile[] = [
           'Judgment for DJ Bassline — Dismissed & Split $500 Laptop Deductible',
         ],
       },
+    },
+    lateDiscovery: {
+      code: 'Court Exhibit C-1',
+      title: 'Venue PA SD-Card File Metadata',
+      summary:
+        'Audio console file tree shows `Dies_Irae_14thC.mp3` was loaded onto Slot B at 5:16 PM on Saturday—four hours before Uncle Gary ever touched a drink.',
+      impactNote: 'Links Marcus directly to the rogue chant file on the house player.',
     },
     hiddenTruth:
       'Uncle Gary 100% drowned Marcus’s MacBook in margarita mix, triggering Clause 8—yet the only reason the backup played 45 minutes of Gregorian chants was because Marcus forgot he tested a Medieval Toast track on the venue’s house player during soundcheck!',
@@ -1044,6 +1088,13 @@ export const CURATED_CASES: CaseFile[] = [
         ],
       },
     },
+    lateDiscovery: {
+      code: 'Court Exhibit C-1',
+      title: 'Flamingo Firmware Configuration Dump',
+      summary:
+        'Inspection of Flamingo #14’s micro-controller reveals two modes: "Goose Deterrent (Day)" and "Joggers-Only Amber Stare Mode (6 PM–11 PM)."',
+      impactNote: 'Undercuts the pure-agriculture defense right before Closing Arguments.',
+    },
     hiddenTruth:
       'Elena really did have a goose problem at first—but once she noticed the HOA President hated her, she built 14 extra flamingos out of pure spite and synced their eyes to follow joggers.',
   },
@@ -1192,6 +1243,13 @@ export const CURATED_CASES: CaseFile[] = [
           'Judgment for Dr. Voss — Dismissed on Receipt of 1985 Payment',
         ],
       },
+    },
+    lateDiscovery: {
+      code: 'Court Exhibit C-1',
+      title: 'Loop Coil Calibration & Crosswalk Thermal Scan',
+      summary:
+        'City traffic log confirms Bay #12’s 1985 magnetic coil froze in an error state until Tuesday’s electromagnetic surge cleared it—while thermal cameras recorded 1,200°F tire tracks.',
+      impactNote: 'Separates the bogus 41-year arrears from the real crosswalk scorch marks.',
     },
     hiddenTruth:
       'Voss genuinely paid the 1985 ticket and never blocked the space for 41 years—the City’s 1985 loop sensor merely glitched until his return pulse reset it, though he did accidentally melt two crosswalk stripes.',
@@ -1342,6 +1400,13 @@ export const CURATED_CASES: CaseFile[] = [
         ],
       },
     },
+    lateDiscovery: {
+      code: 'Court Exhibit C-1',
+      title: 'Hallway Soot & Sugar-Caramel Residue Analysis',
+      summary:
+        'Lab analysis shows two distinct events: electrical ozone scorch above the desk (PyroToast 3000) AND burnt vanilla-marshmallow sugar inside Sunday’s smoke detector.',
+      impactNote: 'Proves the toaster burned the ceiling while Cinder’s Sunday snacks tripped alarms.',
+    },
     hiddenTruth:
       'The Rune-Toaster caused the big ceiling scorch, NOT Cinder—yet Barnaby actually did unmuzzle Cinder on Sundays to toast marshmallows, setting off two of the four hallway smoke alarms!',
   },
@@ -1491,7 +1556,22 @@ export const CURATED_CASES: CaseFile[] = [
         ],
       },
     },
+    lateDiscovery: {
+      code: 'Court Exhibit C-1',
+      title: 'Bay 4 Counter Swab & Composter Stem Count',
+      summary:
+        'Forensic audit recovers 23 intact berry stems inside Bot B-7’s sealed hopper—leaving exactly 1 strawberry unaccounted for between 03:10 and 03:19 UTC.',
+      impactNote: 'Accounts for 23 berries in the bot while spotlighting the 1 missing berry.',
+    },
     hiddenTruth:
       'Kai rushed in to save the crop from glycol, ate ONE squished berry on the spot, and placed the other 23 in a basket—only for Commander Reyes’s overzealous cleaning bot B-7 to vacuum them into oblivion six minutes later!',
   },
+];
+
+export const CURATED_CASES: CaseFile[] = [
+  ...MURDER_CRIMINAL_CASES,
+  ...ORIGINAL_CASES.map((c) => {
+    const extra = CASE_ENRICHMENTS[c.id];
+    return extra ? { ...c, statutes: extra.statutes, witnesses: extra.witnesses } : c;
+  }),
 ];

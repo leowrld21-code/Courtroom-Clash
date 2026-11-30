@@ -42,12 +42,15 @@ export function HowToPlayModal({ open, onClose }: HowToPlayModalProps) {
           </div>
 
           <div className="space-y-2 pt-4 border-t border-slate-800">
-            <h3 className="text-base font-semibold text-amber-400">02. Open Trial &amp; Objections</h3>
+            <h3 className="text-base font-semibold text-amber-400">02. Pre-Trial Motions, Trial &amp; Twists</h3>
             <p>
-              Place the screen where everyone can see the Bench. Argue aloud across three stages:
-              Opening Statements, Evidence &amp; Rebuttal, and Closing Arguments. Lawyers place Exhibit
-              Cards onto the record one by one—and can call an immediate Objection on Hearsay,
-              Relevance, Speculation, or Leading Questions. The Judge rules Sustained or Overruled.
+              Open Court begins with a <span className="text-slate-100 font-medium">Pre-Trial Hearing &amp; Motions</span>{' '}
+              stage where counsel can file procedural motions or float an early{' '}
+              <span className="text-slate-100 font-medium">Settlement Offer</span> before Opening
+              Statements. During Evidence, lawyers submit Exhibit Cards, raise Objections, and{' '}
+              <span className="text-slate-100 font-medium">Strike from the Record</span> tainted
+              exhibits. Entering Closing Arguments automatically unseals a surprise{' '}
+              <span className="text-slate-100 font-medium">Late Discovery</span> Court Exhibit.
             </p>
           </div>
 

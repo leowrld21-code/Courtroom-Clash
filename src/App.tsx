@@ -8,10 +8,12 @@ import {
   Exhibit,
   GamePhase,
   HotSeatSession,
+  MotionKind,
   ObjectionGrounds,
   ObjectionRecord,
   PlayedWildcard,
   PlayerRoster,
+  PretrialMotion,
   RoundHistoryItem,
   SubmittedExhibit,
   TrialFormat,
@@ -55,6 +57,8 @@ export default function App() {
   const [customModalOpen, setCustomModalOpen] = useState<boolean>(false);
 
   // Single-Device Trial State
+  const [pretrialMotions, setPretrialMotions] = useState<PretrialMotion[]>([]);
+  const [lateDiscoveryRevealed, setLateDiscoveryRevealed] = useState<boolean>(false);
   const [submittedExhibits, setSubmittedExhibits] = useState<SubmittedExhibit[]>([]);
   const [playedWildcards, setPlayedWildcards] = useState<PlayedWildcard[]>([]);
   const [hotSeat, setHotSeat] = useState<HotSeatSession | null>(null);
@@ -90,6 +94,8 @@ export default function App() {
   };
 
   const resetTrialState = (caseTitle: string) => {
+    setPretrialMotions([]);
+    setLateDiscoveryRevealed(false);
     setSubmittedExhibits([]);
     setPlayedWildcards([]);
     setHotSeat(null);
@@ -101,7 +107,7 @@ export default function App() {
         id: `rec-init-${Date.now()}`,
         type: 'STAGE',
         message: 'Court Called to Order',
-        detail: `${caseTitle} — Stage: Opening Statements`,
+        detail: `${caseTitle} — Stage: Pre-Trial Hearing & Motions`,
         timestamp: nowStamp(),
       },
     ]);
@@ -230,8 +236,9 @@ export default function App() {
 
   const handleStartHotSeat = (
     calledBy: 'plaintiff' | 'defense' | 'judge',
-    witnessSide: 'plaintiff' | 'defense',
-    promptNote?: string
+    witnessSide: 'plaintiff' | 'defense' | 'neutral',
+    promptNote?: string,
+    witnessId?: string
   ) => {
     const callerName =
       calledBy === 'plaintiff'
@@ -239,13 +246,28 @@ export default function App() {
         : calledBy === 'defense'
           ? cleanRoster.defense
           : `Judge ${cleanRoster.judge}`;
-    const witnessName = witnessSide === 'plaintiff' ? cleanRoster.plaintiff : cleanRoster.defense;
-    const note = promptNote || 'Rapid 2-question cross-examination on the stand.';
+    const matchedWitness = witnessId
+      ? activeCase.witnesses?.find((w) => w.id === witnessId)
+      : undefined;
+    const resolvedSide = matchedWitness ? matchedWitness.side : witnessSide;
+    const targetLabel = matchedWitness
+      ? `Witness ${matchedWitness.name} (${matchedWitness.role})`
+      : resolvedSide === 'plaintiff'
+        ? cleanRoster.plaintiff
+        : cleanRoster.defense;
+    const defaultNote = matchedWitness
+      ? `Examine ${matchedWitness.name} (${matchedWitness.role}) on their sworn statement.`
+      : 'Rapid 2-question cross-examination on the stand.';
+    const note = promptNote || defaultNote;
 
     setHotSeat({
       active: true,
       calledBy,
-      witnessSide,
+      witnessSide: resolvedSide,
+      witnessId: matchedWitness?.id,
+      witnessName: matchedWitness?.name,
+      witnessRole: matchedWitness?.role,
+      witnessTestimony: matchedWitness?.directTestimony,
       questionNumber: 1,
       maxQuestions: 2,
       promptNote: note,
@@ -255,7 +277,7 @@ export default function App() {
       {
         id: `rec-hs-${Date.now()}`,
         type: 'HOT_SEAT',
-        message: `${callerName} summoned ${witnessName} to the Hot Seat`,
+        message: `${callerName} called ${targetLabel} to the Stand`,
         detail: note,
         timestamp: nowStamp(),
       },
@@ -273,11 +295,184 @@ export default function App() {
     });
   };
 
+  const handleFilePretrialMotion = (
+    side: 'plaintiff' | 'defense',
+    kind: MotionKind,
+    argument?: string
+  ) => {
+    if (pretrialMotions.some((m) => m.filedBy === side)) return;
+    const title =
+      kind === 'EXCLUDE_SCOPE'
+        ? 'Motion in Limine (Limit Scope)'
+        : kind === 'EXPEDITED_CLOCK'
+          ? 'Motion for +30s Argument Time'
+          : 'Motion to Compel 1-Sentence Theory';
+    const defaultArg =
+      kind === 'EXCLUDE_SCOPE'
+        ? 'Request strict relevance limits on speculative testimony before Opening.'
+        : kind === 'EXPEDITED_CLOCK'
+          ? 'Request 30 bonus seconds on the speaking clock for complex facts.'
+          : 'Require opposing counsel to state their core legal theory in one sentence.';
+    const finalArg = argument?.trim() || defaultArg;
+    const counselName = side === 'plaintiff' ? cleanRoster.plaintiff : cleanRoster.defense;
+    const timestamp = nowStamp();
+
+    setPretrialMotions((prev) => [
+      ...prev,
+      {
+        id: `mot-${Date.now()}-${side}`,
+        filedBy: side,
+        kind,
+        title,
+        argument: finalArg,
+        status: 'PENDING',
+        timestamp,
+      },
+    ]);
+
+    setCourtRecord((prev) => [
+      {
+        id: `rec-mot-${Date.now()}`,
+        type: 'MOTION',
+        message: `${counselName} filed ${title}`,
+        detail: finalArg,
+        timestamp,
+      },
+      ...prev,
+    ]);
+  };
+
+  const handleRulePretrialMotion = (motionId: string, decision: 'GRANTED' | 'DENIED') => {
+    const target = pretrialMotions.find((m) => m.id === motionId);
+    if (!target || target.status !== 'PENDING') return;
+    const counselName = target.filedBy === 'plaintiff' ? cleanRoster.plaintiff : cleanRoster.defense;
+
+    setPretrialMotions((prev) =>
+      prev.map((m) => (m.id === motionId ? { ...m, status: decision } : m))
+    );
+
+    setCourtRecord((prev) => [
+      {
+        id: `rec-mot-rule-${Date.now()}`,
+        type: 'MOTION',
+        message: `${target.title} (${counselName}) — ${decision}`,
+        detail:
+          trialFormat === 'OPEN_VERDICT_2P'
+            ? 'Stipulated between counsels'
+            : `Ruled by Judge ${cleanRoster.judge}`,
+        timestamp: nowStamp(),
+      },
+      ...prev,
+    ]);
+  };
+
+  const handleRevealLateDiscovery = () => {
+    if (lateDiscoveryRevealed) return;
+    setLateDiscoveryRevealed(true);
+    const title = activeCase.lateDiscovery?.title || 'Supplemental Court Clerk Addendum';
+    setCourtRecord((prev) => [
+      {
+        id: `rec-disc-${Date.now()}`,
+        type: 'DISCOVERY',
+        message: `Late Discovery Unsealed: ${title}`,
+        detail: 'Court Exhibit C-1 added face-up to the record',
+        timestamp: nowStamp(),
+      },
+      ...prev,
+    ]);
+  };
+
+  const handleToggleExhibitStrike = (exhibitId: string, reason?: string) => {
+    const target = submittedExhibits.find((s) => s.exhibit.id === exhibitId);
+    if (!target) return;
+    const nextStruck = !target.struck;
+    const finalReason = nextStruck
+      ? reason?.trim() || 'Ordered Struck by the Bench'
+      : undefined;
+
+    setSubmittedExhibits((prev) =>
+      prev.map((s) =>
+        s.exhibit.id === exhibitId
+          ? { ...s, struck: nextStruck, struckReason: finalReason }
+          : s
+      )
+    );
+
+    setCourtRecord((prev) => [
+      {
+        id: `rec-str-${Date.now()}`,
+        type: 'STRIKE',
+        message: nextStruck
+          ? `${target.exhibit.code} Struck from the Record`
+          : `${target.exhibit.code} Reinstated to the Record`,
+        detail: finalReason || `Ordered by Judge ${cleanRoster.judge}`,
+        timestamp: nowStamp(),
+      },
+      ...prev,
+    ]);
+  };
+
+  const handleAcceptSettlement = (offeredBy: 'plaintiff' | 'defense', terms: string) => {
+    const responder = offeredBy === 'plaintiff' ? cleanRoster.defense : cleanRoster.plaintiff;
+    const proposer = offeredBy === 'plaintiff' ? cleanRoster.plaintiff : cleanRoster.defense;
+    const summary = `Settled Out of Court: ${terms}`;
+
+    setCourtRecord((prev) => [
+      {
+        id: `rec-set-acc-${Date.now()}`,
+        type: 'SETTLEMENT',
+        message: `Settlement Accepted by ${responder}`,
+        detail: terms,
+        timestamp: nowStamp(),
+      },
+      ...prev,
+    ]);
+
+    const settledVerdict: TrialVerdict = {
+      winner: 'tie',
+      settled: true,
+      rulingSummary: summary,
+      opinion: `${proposer} proposed and ${responder} accepted an out-of-court settlement.`,
+      criteriaEvaluations: [],
+    };
+
+    setVerdict(settledVerdict);
+    setHistory((prev) => [
+      {
+        id: `hist-${Date.now()}`,
+        caseTitle: activeCase.title,
+        docketNumber: activeCase.docketNumber,
+        winner: 'tie',
+        settled: true,
+        winnerName: 'Settled Out of Court',
+        judgeName: trialFormat === 'OPEN_VERDICT_2P' ? 'Open Verdict (2P)' : cleanRoster.judge,
+        rulingSummary: summary,
+      },
+      ...prev,
+    ]);
+    setPhase('VERDICT_REVEAL');
+  };
+
+  const handleRejectSettlement = (offeredBy: 'plaintiff' | 'defense', terms: string) => {
+    const responder = offeredBy === 'plaintiff' ? cleanRoster.defense : cleanRoster.plaintiff;
+    setCourtRecord((prev) => [
+      {
+        id: `rec-set-rej-${Date.now()}`,
+        type: 'SETTLEMENT',
+        message: `Settlement Offer Rejected by ${responder}`,
+        detail: terms,
+        timestamp: nowStamp(),
+      },
+      ...prev,
+    ]);
+  };
+
   const handleRecordObjection = (
     raisedBy: 'plaintiff' | 'defense',
     grounds: ObjectionGrounds,
     ruling: 'SUSTAINED' | 'OVERRULED',
-    stage: TrialStage
+    stage: TrialStage,
+    strikeExhibitId?: string
   ) => {
     const timestamp = nowStamp();
     setObjections((prev) => [
@@ -308,15 +503,24 @@ export default function App() {
       },
       ...prev,
     ]);
+
+    if (ruling === 'SUSTAINED' && strikeExhibitId) {
+      const target = submittedExhibits.find((s) => s.exhibit.id === strikeExhibitId);
+      if (target && !target.struck) {
+        handleToggleExhibitStrike(strikeExhibitId, `Sustained Objection (${grounds})`);
+      }
+    }
   };
 
   const handleStageChange = (nextStage: TrialStage) => {
     const label =
-      nextStage === 'OPENING'
-        ? 'Opening Statements'
-        : nextStage === 'EVIDENCE'
-          ? 'Evidence & Rebuttal'
-          : 'Closing Arguments';
+      nextStage === 'MOTIONS'
+        ? 'Pre-Trial Hearing & Motions'
+        : nextStage === 'OPENING'
+          ? 'Opening Statements'
+          : nextStage === 'EVIDENCE'
+            ? 'Evidence & Rebuttal'
+            : 'Closing Arguments';
 
     setCourtRecord((prev) => [
       {
@@ -331,8 +535,9 @@ export default function App() {
 
   const handleDeliverVerdict = (finalVerdict: TrialVerdict) => {
     setVerdict(finalVerdict);
-    const winnerName =
-      finalVerdict.winner === 'tie'
+    const winnerName = finalVerdict.settled
+      ? 'Settled Out of Court'
+      : finalVerdict.winner === 'tie'
         ? 'Split Settlement'
         : finalVerdict.winner === 'plaintiff'
           ? cleanRoster.plaintiff
@@ -344,6 +549,7 @@ export default function App() {
         caseTitle: activeCase.title,
         docketNumber: activeCase.docketNumber,
         winner: finalVerdict.winner,
+        settled: finalVerdict.settled,
         winnerName,
         judgeName:
           trialFormat === 'OPEN_VERDICT_2P' ? 'Open Verdict (2P)' : cleanRoster.judge,
@@ -417,6 +623,13 @@ export default function App() {
               onEndHotSeat={socket.endHotSeat}
               onRaiseObjection={socket.raiseObjection}
               onRuleObjection={socket.ruleObjection}
+              onRevealLateDiscovery={socket.revealLateDiscovery}
+              onFilePretrialMotion={socket.filePretrialMotion}
+              onRulePretrialMotion={socket.rulePretrialMotion}
+              onToggleExhibitStrike={socket.toggleExhibitStrike}
+              onRespondStrike={socket.respondStrike}
+              onOfferSettlement={socket.offerSettlement}
+              onRespondSettlement={socket.respondSettlement}
               onUpdateJudgeNotes={socket.updateJudgeNotes}
               onTriggerSoundCue={socket.triggerSoundCue}
               onToDeliberation={socket.toDeliberation}
@@ -555,6 +768,8 @@ export default function App() {
                 caseFile={activeCase}
                 roster={cleanRoster}
                 trialFormat={trialFormat}
+                pretrialMotions={pretrialMotions}
+                lateDiscoveryRevealed={lateDiscoveryRevealed}
                 submittedExhibits={submittedExhibits}
                 playedWildcards={playedWildcards}
                 hotSeat={hotSeat}
@@ -562,6 +777,12 @@ export default function App() {
                 courtRecord={courtRecord}
                 judgeNotes={judgeNotes}
                 onUpdateJudgeNotes={setJudgeNotes}
+                onFileMotion={handleFilePretrialMotion}
+                onRuleMotion={handleRulePretrialMotion}
+                onRevealLateDiscovery={handleRevealLateDiscovery}
+                onToggleStrikeExhibit={handleToggleExhibitStrike}
+                onAcceptSettlement={handleAcceptSettlement}
+                onRejectSettlement={handleRejectSettlement}
                 onSubmitExhibit={handleSubmitExhibit}
                 onPlayWildcard={handlePlayWildcard}
                 onStartHotSeat={handleStartHotSeat}

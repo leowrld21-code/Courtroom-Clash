@@ -1,4 +1,4 @@
-import { Gavel, Scale, HelpCircle } from 'lucide-react';
+import { BookOpen, Gavel, HelpCircle, Scale, Users } from 'lucide-react';
 import { CaseFile } from '../types/game';
 import { RoleEmblem } from './RoleEmblem';
 
@@ -72,6 +72,28 @@ export function JudgeBriefView({ playerName, caseFile, onStartCourt }: JudgeBrie
               ))}
             </div>
           </div>
+
+          {caseFile.statutes && caseFile.statutes.length > 0 && (
+            <div className="space-y-3 pt-4 border-t border-slate-200">
+              <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-slate-500">
+                <BookOpen className="w-4 h-4 text-amber-700" />
+                <span>Applicable Statutes &amp; Doctrines</span>
+              </div>
+              <div className="space-y-2.5">
+                {caseFile.statutes.map((st, idx) => (
+                  <div
+                    key={idx}
+                    className="p-3.5 rounded-lg bg-white border border-slate-200 space-y-1"
+                  >
+                    <p className="text-xs font-mono font-semibold text-slate-900">
+                      {st.code} · {st.title}
+                    </p>
+                    <p className="text-xs text-slate-700 leading-relaxed">{st.summary}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </section>
 
         {/* Right: Secret Bench Questions */}
@@ -96,6 +118,34 @@ export function JudgeBriefView({ playerName, caseFile, onStartCourt }: JudgeBrie
               ))}
             </ul>
           </div>
+
+          {caseFile.witnesses && caseFile.witnesses.length > 0 && (
+            <div className="bg-[#131C2E] border border-slate-700/80 rounded-xl p-6 space-y-3">
+              <div className="flex items-center gap-2 text-amber-300">
+                <Users className="w-5 h-5" />
+                <h2 className="font-display text-lg font-semibold">
+                  Subpoenaed Witnesses &amp; Bench Hooks
+                </h2>
+              </div>
+              <div className="space-y-2.5">
+                {caseFile.witnesses.map((w) => (
+                  <div
+                    key={w.id}
+                    className="p-3.5 rounded-lg bg-slate-900/80 border border-slate-800 space-y-1.5"
+                  >
+                    <p className="text-xs font-semibold text-slate-100">
+                      {w.name} <span className="font-normal text-slate-400">· {w.role}</span>
+                    </p>
+                    <p className="text-xs text-slate-300 leading-relaxed">{w.directTestimony}</p>
+                    <p className="text-xs text-amber-200/95 leading-relaxed">
+                      <span className="font-semibold">Bench Cross-Exam Hook: </span>
+                      {w.crossExamHook}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           <div className="bg-[#131C2E] border border-slate-800 rounded-xl p-5 space-y-2 text-xs text-slate-400 leading-relaxed">
             <p className="font-semibold text-slate-200">Your Authority in Open Court</p>

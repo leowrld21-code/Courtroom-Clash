@@ -91,7 +91,11 @@ export function RoomLobbyView({
     toneFilter === 'All' ? cases : cases.filter((c) => c.tone === toneFilter);
 
   const handleGenerateImprov = () => {
-    const tone: CaseTone = toneFilter === 'All' ? 'Everyday' : toneFilter;
+    const allTones: CaseTone[] = ['Criminal', 'Drama', 'Everyday', 'SciFiFantasy'];
+    const tone: CaseTone =
+      toneFilter === 'All'
+        ? allTones[Math.floor(Math.random() * allTones.length)]
+        : toneFilter;
     const generated = generateImprovCase(tone);
     onSelectCase(generated);
   };
@@ -347,6 +351,7 @@ export function RoomLobbyView({
                 {(
                   [
                     { id: 'All', label: 'All Packs' },
+                    { id: 'Criminal', label: 'Murder & Criminal' },
                     { id: 'Everyday', label: 'Everyday' },
                     { id: 'Drama', label: 'Drama' },
                     { id: 'SciFiFantasy', label: 'Sci-Fi & Fantasy' },
@@ -400,6 +405,19 @@ export function RoomLobbyView({
             {room.casePublic.title}
           </h3>
           <p className="text-sm text-slate-300 leading-relaxed">{room.casePublic.publicSummary}</p>
+          {(room.casePublic.statutes?.length || room.casePublic.witnessesPublic?.length) && (
+            <p className="text-xs font-mono text-slate-400 pt-1">
+              {room.casePublic.statutes?.[0]
+                ? `Law: ${room.casePublic.statutes.map((s) => s.code).join(' · ')}`
+                : ''}
+              {room.casePublic.statutes?.length && room.casePublic.witnessesPublic?.length
+                ? ' · '
+                : ''}
+              {room.casePublic.witnessesPublic?.length
+                ? `${room.casePublic.witnessesPublic.length} Subpoenaed Witnesses`
+                : ''}
+            </p>
+          )}
         </div>
 
         {canManageCase && (
@@ -421,7 +439,10 @@ export function RoomLobbyView({
                     {c.docketNumber} · {c.category}
                   </p>
                   <p className="font-display text-base font-semibold text-slate-100">{c.title}</p>
-                  <p className="text-xs text-slate-400 line-clamp-2">{c.claimOrCharge}</p>
+                  <p className="text-xs text-slate-400 line-clamp-2">
+                    {c.statutes?.[0]?.code || c.claimOrCharge}
+                    {c.witnesses?.length ? ` · ${c.witnesses.length} Witnesses` : ''}
+                  </p>
                 </button>
               );
             })}

@@ -2,10 +2,12 @@ import { useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
+  BookOpen,
   CheckSquare,
   FileText,
   Sparkles,
   Square,
+  Users,
 } from 'lucide-react';
 import { CaseFile } from '../types/game';
 import { RoleEmblem } from './RoleEmblem';
@@ -130,6 +132,75 @@ export function PrivateBriefView({
               <p className="text-sm leading-relaxed">{brief.vulnerability}</p>
             </div>
           </div>
+
+          {caseFile.statutes && caseFile.statutes.length > 0 && (
+            <div className="space-y-3 pt-4 border-t border-slate-200">
+              <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-slate-500">
+                <BookOpen className="w-4 h-4 text-slate-600" />
+                <span>Applicable Law &amp; Statutes</span>
+              </div>
+              <div className="space-y-2.5">
+                {caseFile.statutes.map((st, idx) => (
+                  <div
+                    key={idx}
+                    className="p-3.5 rounded-lg bg-white border border-slate-200 space-y-1"
+                  >
+                    <p className="text-xs font-mono font-semibold text-slate-900">
+                      {st.code} · {st.title}
+                    </p>
+                    <p className="text-xs text-slate-700 leading-relaxed">{st.summary}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {caseFile.witnesses && caseFile.witnesses.length > 0 && (
+            <div className="space-y-3 pt-4 border-t border-slate-200">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-slate-500">
+                  <Users className="w-4 h-4 text-slate-600" />
+                  <span>Witness Roster &amp; Cross-Exam Angles</span>
+                </div>
+                <span className="text-[11px] text-slate-500">Cite &amp; subpoena in open court</span>
+              </div>
+              <div className="space-y-2.5">
+                {caseFile.witnesses.map((w) => {
+                  const sideLabel =
+                    w.side === 'plaintiff'
+                      ? 'Plaintiff Witness'
+                      : w.side === 'defense'
+                        ? 'Defense Witness'
+                        : 'Neutral / Court Witness';
+                  const showHook = w.side !== side;
+                  return (
+                    <div
+                      key={w.id}
+                      className="p-3.5 rounded-lg bg-white border border-slate-200 space-y-1.5"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-sm font-semibold text-slate-900">
+                          {w.name}{' '}
+                          <span className="font-normal text-slate-500">· {w.role}</span>
+                        </p>
+                        <span className="text-[11px] font-mono text-slate-500">{sideLabel}</span>
+                      </div>
+                      <p className="text-xs text-slate-700 leading-relaxed">
+                        <span className="font-semibold text-slate-900">Sworn Statement: </span>
+                        {w.directTestimony}
+                      </p>
+                      {showHook && (
+                        <p className="p-2.5 rounded bg-slate-100 border border-slate-200 text-xs text-slate-800 leading-relaxed">
+                          <span className="font-semibold text-amber-900">Cross-Exam Angle: </span>
+                          {w.crossExamHook}
+                        </p>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </section>
 
         {/* Right: Wildcard Motion & Exhibit Cards */}

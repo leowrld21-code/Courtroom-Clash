@@ -23,21 +23,28 @@ export function VerdictReveal({
   const [unsealed, setUnsealed] = useState(true);
 
   const isTie = verdict.winner === 'tie';
-  const winnerName = isTie
-    ? 'Split Settlement'
-    : verdict.winner === 'plaintiff'
-      ? roster.plaintiff
-      : roster.defense;
-  const winnerRoleLabel = isTie
-    ? 'Agreed Compromise'
-    : verdict.winner === 'plaintiff'
-      ? 'Plaintiff Counsel'
-      : 'Defense Counsel';
-  const winnerAccent = isTie
-    ? 'text-amber-300'
-    : verdict.winner === 'plaintiff'
-      ? 'text-red-300'
-      : 'text-blue-300';
+  const isSettled = Boolean(verdict.settled);
+  const winnerName = isSettled
+    ? 'Settled Out of Court'
+    : isTie
+      ? 'Split Settlement'
+      : verdict.winner === 'plaintiff'
+        ? roster.plaintiff
+        : roster.defense;
+  const winnerRoleLabel = isSettled
+    ? 'Pre-Verdict Settlement'
+    : isTie
+      ? 'Agreed Compromise'
+      : verdict.winner === 'plaintiff'
+        ? 'Plaintiff Counsel'
+        : 'Defense Counsel';
+  const winnerAccent = isSettled
+    ? 'text-emerald-300'
+    : isTie
+      ? 'text-amber-300'
+      : verdict.winner === 'plaintiff'
+        ? 'text-red-300'
+        : 'text-blue-300';
   const isTwoPlayer = trialFormat === 'OPEN_VERDICT_2P' || !roster.judge;
 
   return (
@@ -55,10 +62,15 @@ export function VerdictReveal({
             )}
             <div className="space-y-1">
               <p className="text-xs font-mono uppercase tracking-wider text-amber-300">
-                Verdict Entered · Docket {caseFile.docketNumber}
+                {isSettled ? 'Settlement Entered' : 'Verdict Entered'} · Docket{' '}
+                {caseFile.docketNumber}
               </p>
               <h1 className="font-display text-3xl sm:text-4xl font-semibold text-slate-50">
-                {isTie ? 'Split Settlement / Draw' : `${winnerName} Prevails`}
+                {isSettled
+                  ? 'Settled Out of Court'
+                  : isTie
+                    ? 'Split Settlement / Draw'
+                    : `${winnerName} Prevails`}
               </h1>
               <p className="text-sm text-slate-300">
                 <span className={`font-semibold ${winnerAccent}`}>{winnerRoleLabel}</span> ·{' '}
@@ -83,31 +95,38 @@ export function VerdictReveal({
 
           <div className="lg:col-span-5 space-y-2">
             <h2 className="text-xs font-mono uppercase tracking-wider text-slate-400">
-              Criteria Scorecard
+              {isSettled ? 'Settlement Status' : 'Criteria Scorecard'}
             </h2>
-            <div className="space-y-2">
-              {caseFile.judge.criteria.map((c) => {
-                const evalItem = verdict.criteriaEvaluations.find((e) => e.criterionId === c.id);
-                const status = evalItem?.status || 'PARTIAL';
-                const statusText =
-                  status === 'MET' ? 'Met' : status === 'NOT_MET' ? 'Not Met' : 'Partial';
-                const statusClass =
-                  status === 'MET'
-                    ? 'text-emerald-300'
-                    : status === 'NOT_MET'
-                      ? 'text-red-300'
-                      : 'text-amber-300';
-                return (
-                  <div
-                    key={c.id}
-                    className="flex items-center justify-between gap-3 px-3.5 py-2 rounded-lg bg-slate-900/70 border border-slate-800 text-xs"
-                  >
-                    <span className="text-slate-200 font-medium">{c.label}</span>
-                    <span className={`font-semibold shrink-0 ${statusClass}`}>{statusText}</span>
-                  </div>
-                );
-              })}
-            </div>
+            {isSettled ? (
+              <div className="p-4 rounded-lg bg-emerald-950/35 border border-emerald-700/50 text-xs text-emerald-200 leading-relaxed">
+                Trial resolved prior to judgment by mutual stipulation between {roster.plaintiff} and{' '}
+                {roster.defense}. All case files are unsealed below for review.
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {caseFile.judge.criteria.map((c) => {
+                  const evalItem = verdict.criteriaEvaluations.find((e) => e.criterionId === c.id);
+                  const status = evalItem?.status || 'PARTIAL';
+                  const statusText =
+                    status === 'MET' ? 'Met' : status === 'NOT_MET' ? 'Not Met' : 'Partial';
+                  const statusClass =
+                    status === 'MET'
+                      ? 'text-emerald-300'
+                      : status === 'NOT_MET'
+                        ? 'text-red-300'
+                        : 'text-amber-300';
+                  return (
+                    <div
+                      key={c.id}
+                      className="flex items-center justify-between gap-3 px-3.5 py-2 rounded-lg bg-slate-900/70 border border-slate-800 text-xs"
+                    >
+                      <span className="text-slate-200 font-medium">{c.label}</span>
+                      <span className={`font-semibold shrink-0 ${statusClass}`}>{statusText}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </div>
       </section>

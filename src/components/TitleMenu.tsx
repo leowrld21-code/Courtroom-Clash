@@ -72,7 +72,11 @@ export function TitleMenu({
   };
 
   const handleImprov = () => {
-    const tone: CaseTone = toneFilter === 'All' ? 'Everyday' : toneFilter;
+    const allTones: CaseTone[] = ['Criminal', 'Drama', 'Everyday', 'SciFiFantasy'];
+    const tone: CaseTone =
+      toneFilter === 'All'
+        ? allTones[Math.floor(Math.random() * allTones.length)]
+        : toneFilter;
     onGenerateImprovCase(tone);
   };
 
@@ -332,7 +336,11 @@ export function TitleMenu({
             <p className="font-display text-lg font-medium text-white mt-0.5">
               {selectedCase.title}
             </p>
-            <p className="text-xs text-slate-300 mt-1 line-clamp-2">{selectedCase.claimOrCharge}</p>
+            <p className="text-xs text-slate-300 mt-1 line-clamp-2">
+              {selectedCase.statutes?.[0]
+                ? `${selectedCase.statutes[0].code} · ${selectedCase.claimOrCharge}`
+                : selectedCase.claimOrCharge}
+            </p>
           </div>
         </div>
       </section>
@@ -354,6 +362,7 @@ export function TitleMenu({
               {(
                 [
                   { id: 'All', label: 'All Packs' },
+                  { id: 'Criminal', label: 'Murder & Criminal' },
                   { id: 'Everyday', label: 'Everyday Disputes' },
                   { id: 'Drama', label: 'Legal Drama' },
                   { id: 'SciFiFantasy', label: 'Sci-Fi & Fantasy' },
@@ -437,8 +446,11 @@ export function TitleMenu({
                 </div>
 
                 <div className="pt-3 border-t border-slate-800/80 text-xs text-slate-400 flex items-center justify-between gap-2">
-                  <span className="truncate">{c.claimOrCharge}</span>
+                  <span className="truncate font-mono text-[11px] text-amber-300/90">
+                    {c.statutes?.[0]?.code || c.claimOrCharge}
+                  </span>
                   <span className="shrink-0 font-mono text-slate-300">
+                    {c.witnesses?.length ? `${c.witnesses.length} Witnesses · ` : ''}
                     {c.plaintiff.exhibits.length + c.defense.exhibits.length} Exhibits
                   </span>
                 </div>
@@ -476,16 +488,20 @@ export function TitleMenu({
                       <td className="py-3 px-4">
                         <span
                           className={
-                            item.winner === 'plaintiff'
-                              ? 'text-red-300'
-                              : item.winner === 'defense'
-                                ? 'text-blue-300'
-                                : 'text-amber-300'
+                            item.settled
+                              ? 'text-emerald-300'
+                              : item.winner === 'plaintiff'
+                                ? 'text-red-300'
+                                : item.winner === 'defense'
+                                  ? 'text-blue-300'
+                                  : 'text-amber-300'
                           }
                         >
-                          {item.winner === 'tie'
-                            ? 'Split Settlement (Tie)'
-                            : `${item.winnerName} (${item.winner === 'plaintiff' ? 'Plaintiff' : 'Defense'})`}
+                          {item.settled
+                            ? 'Settled Out of Court'
+                            : item.winner === 'tie'
+                              ? 'Split Settlement (Tie)'
+                              : `${item.winnerName} (${item.winner === 'plaintiff' ? 'Plaintiff' : 'Defense'})`}
                         </span>
                       </td>
                       <td className="py-3 px-4 text-amber-300">{item.judgeName}</td>

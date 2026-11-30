@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { X } from 'lucide-react';
-import { CaseFile } from '../types/game';
+import { CaseFile, CaseTone } from '../types/game';
 
 interface CustomCaseModalProps {
   open: boolean;
@@ -10,10 +10,16 @@ interface CustomCaseModalProps {
 
 export function CustomCaseModal({ open, onClose, onCreateCase }: CustomCaseModalProps) {
   const [title, setTitle] = useState('');
-  const [category, setCategory] = useState('Civil Dispute');
+  const [category, setCategory] = useState('Murder & Criminal');
+  const [tone, setTone] = useState<CaseTone>('Criminal');
   const [publicSummary, setPublicSummary] = useState('');
   const [claimOrCharge, setClaimOrCharge] = useState('');
   const [reliefSought, setReliefSought] = useState('');
+  const [statuteCode, setStatuteCode] = useState('');
+  const [statuteSummary, setStatuteSummary] = useState('');
+  const [witnessName, setWitnessName] = useState('');
+  const [witnessRole, setWitnessRole] = useState('');
+  const [witnessTestimony, setWitnessTestimony] = useState('');
   const [pClient, setPClient] = useState('');
   const [pFacts, setPFacts] = useState('');
   const [pExhibitTitle, setPExhibitTitle] = useState('');
@@ -22,7 +28,7 @@ export function CustomCaseModal({ open, onClose, onCreateCase }: CustomCaseModal
   const [dFacts, setDFacts] = useState('');
   const [dExhibitTitle, setDExhibitTitle] = useState('');
   const [dExhibitText, setDExhibitText] = useState('');
-  const [legalStandard, setLegalStandard] = useState('Preponderance of the Evidence (More Likely Than Not)');
+  const [legalStandard, setLegalStandard] = useState('Beyond a Reasonable Doubt');
   const [judgeQuestions, setJudgeQuestions] = useState('');
   const [hiddenTruth, setHiddenTruth] = useState('');
   const [error, setError] = useState('');
@@ -54,14 +60,38 @@ export function CustomCaseModal({ open, onClose, onCreateCase }: CustomCaseModal
       docketNumber: docketNum,
       title: title.trim(),
       category: category.trim() || 'Custom Dispute',
-      tone: 'Everyday',
+      tone,
       difficulty: 'Wildcard',
       publicSummary: publicSummary.trim(),
       claimOrCharge: claimOrCharge.trim() || 'Breach of Good Faith & Damages',
       reliefSought: reliefSought.trim() || 'Equitable Relief & Court Costs',
       isCustom: true,
+      statutes: [
+        {
+          code: statuteCode.trim() || (tone === 'Criminal' ? 'Penal Code § 187 / § 197' : 'Civil Code § 1714'),
+          title: claimOrCharge.trim() || 'Governing Statutory Rule',
+          summary:
+            statuteSummary.trim() ||
+            `Core elements governing ${claimOrCharge.trim() || 'this dispute'} under ${legalStandard.trim()}.`,
+        },
+      ],
+      witnesses: [
+        {
+          id: `${id}-w1`,
+          name: witnessName.trim() || 'Det. Jordan Cole',
+          role: witnessRole.trim() || 'Primary Witness',
+          side: 'neutral',
+          publicSummary: `Key witness called to testify on ${title.trim()}.`,
+          directTestimony:
+            witnessTestimony.trim() ||
+            pFactList[0] ||
+            'Observed key events surrounding the disputed incident.',
+          crossExamHook:
+            dFactList[0] || 'Must reconcile timeline gaps under cross-examination.',
+        },
+      ],
       plaintiff: {
-        partyLabel: 'Plaintiff Counsel',
+        partyLabel: tone === 'Criminal' ? 'Prosecution' : 'Plaintiff Counsel',
         clientName: pClient.trim() || 'Plaintiff',
         objective: 'Persuade the Judge that your client’s claim is supported by the facts and exhibits.',
         confidentialFacts: pFactList,
@@ -135,6 +165,15 @@ export function CustomCaseModal({ open, onClose, onCreateCase }: CustomCaseModal
           defenseWin: ['Judgment for Defense — Case Dismissed', 'Judgment for Defense — No Liability Found'],
         },
       },
+      lateDiscovery: {
+        code: 'Court Exhibit C-1',
+        title: 'Supplemental Court Stipulated Record',
+        summary:
+          hiddenTruth.trim()
+            ? 'Independent clerk review surfaces an unverified side-note hinting at unresolved facts from both parties.'
+            : 'Independent clerk audit flags one timeline gap left unexplained by both Plaintiff and Defense.',
+        impactNote: 'Dropped right before Closing Arguments—use it to press your final point.',
+      },
       hiddenTruth:
         hiddenTruth.trim() ||
         'In a custom trial, the truth lies wherever the sharpest courtroom advocacy lands.',
@@ -173,16 +212,29 @@ export function CustomCaseModal({ open, onClose, onCreateCase }: CustomCaseModal
             </div>
           )}
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <label className="block space-y-1.5">
               <span className="text-slate-300 font-medium">Case Title</span>
               <input
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="e.g., The Great Office Fridge Yogurt Theft"
+                placeholder="e.g., People v. Thorne"
                 className="w-full px-3.5 py-2.5 rounded-lg bg-slate-900 border border-slate-700 text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-amber-400"
               />
+            </label>
+            <label className="block space-y-1.5">
+              <span className="text-slate-300 font-medium">Tone Pack</span>
+              <select
+                value={tone}
+                onChange={(e) => setTone(e.target.value as CaseTone)}
+                className="w-full px-3.5 py-2.5 rounded-lg bg-slate-900 border border-slate-700 text-slate-100 focus:outline-none focus:border-amber-400"
+              >
+                <option value="Criminal">Murder &amp; Criminal</option>
+                <option value="Drama">Legal Drama</option>
+                <option value="Everyday">Everyday Disputes</option>
+                <option value="SciFiFantasy">Sci-Fi &amp; Fantasy</option>
+              </select>
             </label>
             <label className="block space-y-1.5">
               <span className="text-slate-300 font-medium">Category</span>
@@ -293,6 +345,58 @@ export function CustomCaseModal({ open, onClose, onCreateCase }: CustomCaseModal
                 className="w-full px-3.5 py-2 rounded-lg bg-slate-900 border border-slate-700 text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-amber-400"
               />
             </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-3 border-t border-slate-800">
+            <label className="block space-y-1.5">
+              <span className="text-slate-300 font-medium">Applicable Law / Statute (optional)</span>
+              <input
+                type="text"
+                value={statuteCode}
+                onChange={(e) => setStatuteCode(e.target.value)}
+                placeholder="e.g., Cal. Penal Code § 187(a)"
+                className="w-full px-3.5 py-2 rounded-lg bg-slate-900 border border-slate-700 text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-amber-400"
+              />
+            </label>
+            <label className="block space-y-1.5">
+              <span className="text-slate-300 font-medium">Statute Summary (optional)</span>
+              <input
+                type="text"
+                value={statuteSummary}
+                onChange={(e) => setStatuteSummary(e.target.value)}
+                placeholder="What elements must be proven?"
+                className="w-full px-3.5 py-2 rounded-lg bg-slate-900 border border-slate-700 text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-amber-400"
+              />
+            </label>
+            <label className="block space-y-1.5">
+              <span className="text-slate-300 font-medium">Key Witness Name &amp; Role (optional)</span>
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  type="text"
+                  value={witnessName}
+                  onChange={(e) => setWitnessName(e.target.value)}
+                  placeholder="Dr. Lin"
+                  className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-amber-400"
+                />
+                <input
+                  type="text"
+                  value={witnessRole}
+                  onChange={(e) => setWitnessRole(e.target.value)}
+                  placeholder="Medical Examiner"
+                  className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-amber-400"
+                />
+              </div>
+            </label>
+            <label className="block space-y-1.5">
+              <span className="text-slate-300 font-medium">Witness Sworn Statement (optional)</span>
+              <input
+                type="text"
+                value={witnessTestimony}
+                onChange={(e) => setWitnessTestimony(e.target.value)}
+                placeholder="Key testimony from the stand..."
+                className="w-full px-3.5 py-2 rounded-lg bg-slate-900 border border-slate-700 text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-amber-400"
+              />
+            </label>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-3 border-t border-slate-800">

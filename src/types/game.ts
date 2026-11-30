@@ -1,6 +1,6 @@
 export type RoleId = 'plaintiff' | 'defense' | 'judge';
 
-export type CaseTone = 'Drama' | 'Everyday' | 'SciFiFantasy';
+export type CaseTone = 'Criminal' | 'Drama' | 'Everyday' | 'SciFiFantasy';
 
 export type PlayMode = 'PASS_AND_PLAY' | 'MULTI_DEVICE';
 
@@ -18,6 +18,13 @@ export interface Exhibit {
   title: string;
   summary: string;
   tacticalNote: string;
+}
+
+export interface LateDiscoveryExhibit {
+  code: string;
+  title: string;
+  summary: string;
+  impactNote: string;
 }
 
 export interface WildcardMotion {
@@ -57,6 +64,22 @@ export interface JudgeBrief {
   };
 }
 
+export interface CaseStatute {
+  code: string;
+  title: string;
+  summary: string;
+}
+
+export interface CaseWitness {
+  id: string;
+  name: string;
+  role: string;
+  side: 'plaintiff' | 'defense' | 'neutral';
+  publicSummary: string;
+  directTestimony: string;
+  crossExamHook: string;
+}
+
 export interface CaseFile {
   id: string;
   docketNumber: string;
@@ -67,9 +90,12 @@ export interface CaseFile {
   publicSummary: string;
   claimOrCharge: string;
   reliefSought: string;
+  statutes?: CaseStatute[];
+  witnesses?: CaseWitness[];
   plaintiff: SideBrief;
   defense: SideBrief;
   judge: JudgeBrief;
+  lateDiscovery?: LateDiscoveryExhibit;
   hiddenTruth: string;
   isCustom?: boolean;
   isGenerated?: boolean;
@@ -89,7 +115,33 @@ export type GamePhase =
   | 'JUDGE_DELIBERATION'
   | 'VERDICT_REVEAL';
 
-export type TrialStage = 'OPENING' | 'EVIDENCE' | 'CLOSING';
+export type TrialStage = 'MOTIONS' | 'OPENING' | 'EVIDENCE' | 'CLOSING';
+
+export type MotionKind = 'EXCLUDE_SCOPE' | 'EXPEDITED_CLOCK' | 'COMPEL_THEORY';
+
+export interface PretrialMotion {
+  id: string;
+  filedBy: 'plaintiff' | 'defense';
+  kind: MotionKind;
+  title: string;
+  argument: string;
+  status: 'PENDING' | 'GRANTED' | 'DENIED';
+  timestamp: string;
+}
+
+export interface PendingStrike {
+  id: string;
+  exhibitId: string;
+  proposedBy: 'plaintiff' | 'defense';
+  reason: string;
+}
+
+export interface PendingSettlement {
+  id: string;
+  offeredBy: 'plaintiff' | 'defense';
+  terms: string;
+  stage: TrialStage;
+}
 
 export type ObjectionGrounds =
   | 'Hearsay'
@@ -103,6 +155,8 @@ export interface SubmittedExhibit {
   side: 'plaintiff' | 'defense';
   stage: TrialStage;
   timestamp: string;
+  struck?: boolean;
+  struckReason?: string;
 }
 
 export interface PlayedWildcard {
@@ -115,7 +169,11 @@ export interface PlayedWildcard {
 export interface HotSeatSession {
   active: boolean;
   calledBy: 'plaintiff' | 'defense' | 'judge';
-  witnessSide: 'plaintiff' | 'defense';
+  witnessSide: 'plaintiff' | 'defense' | 'neutral';
+  witnessId?: string;
+  witnessName?: string;
+  witnessRole?: string;
+  witnessTestimony?: string;
   questionNumber: number;
   maxQuestions: number;
   promptNote: string;
@@ -139,7 +197,17 @@ export interface PendingObjection {
 
 export interface CourtRecordEntry {
   id: string;
-  type: 'STAGE' | 'EXHIBIT' | 'OBJECTION' | 'WILDCARD' | 'HOT_SEAT' | 'BENCH_NOTE';
+  type:
+    | 'STAGE'
+    | 'EXHIBIT'
+    | 'OBJECTION'
+    | 'WILDCARD'
+    | 'HOT_SEAT'
+    | 'BENCH_NOTE'
+    | 'MOTION'
+    | 'STRIKE'
+    | 'SETTLEMENT'
+    | 'DISCOVERY';
   message: string;
   detail?: string;
   timestamp: string;
@@ -152,6 +220,7 @@ export interface CriterionEvaluation {
 
 export interface TrialVerdict {
   winner: 'plaintiff' | 'defense' | 'tie';
+  settled?: boolean;
   rulingSummary: string;
   opinion: string;
   criteriaEvaluations: CriterionEvaluation[];
@@ -162,6 +231,7 @@ export interface RoundHistoryItem {
   caseTitle: string;
   docketNumber: string;
   winner: 'plaintiff' | 'defense' | 'tie';
+  settled?: boolean;
   winnerName: string;
   judgeName: string;
   rulingSummary: string;
@@ -217,7 +287,11 @@ export interface ClientRoomView {
     legalStandard: string;
     plaintiffExhibitCodes: string[];
     defenseExhibitCodes: string[];
+    statutes?: CaseStatute[];
+    witnessesPublic?: Omit<CaseWitness, 'crossExamHook'>[];
+    lateDiscovery?: LateDiscoveryExhibit;
   };
+  witnessCrossHooks?: Record<string, string>;
   plaintiffPrivate?: SideBrief;
   defensePrivate?: SideBrief;
   judgePrivate?: JudgeBrief;
@@ -225,12 +299,17 @@ export interface ClientRoomView {
     plaintiff: SideBrief;
     defense: SideBrief;
     judge: JudgeBrief;
+    witnesses?: CaseWitness[];
     hiddenTruth: string;
   };
+  pretrialMotions: PretrialMotion[];
   submittedExhibits: SubmittedExhibit[];
   playedWildcards: PlayedWildcard[];
   hotSeat: HotSeatSession | null;
   pendingObjection: PendingObjection | null;
+  pendingStrike: PendingStrike | null;
+  pendingSettlement: PendingSettlement | null;
+  lateDiscoveryRevealed: boolean;
   objections: ObjectionRecord[];
   courtRecord: CourtRecordEntry[];
   judgeNotes: string;

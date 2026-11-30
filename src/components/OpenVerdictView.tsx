@@ -112,33 +112,56 @@ export function OpenVerdictView({
         </p>
 
         {showSecrets && (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-3 border-t border-slate-200">
-            <div className="space-y-2">
-              <p className="text-xs font-semibold text-red-700">
-                Plaintiff Secrets ({roster.plaintiff})
-              </p>
-              <ul className="space-y-1.5 text-xs text-slate-700 list-disc pl-4">
-                {caseFile.plaintiff.confidentialFacts.map((fact, idx) => (
-                  <li key={idx}>{fact}</li>
-                ))}
-              </ul>
-              <p className="text-xs text-amber-800">
-                Weakness: {caseFile.plaintiff.vulnerability}
-              </p>
+          <div className="space-y-4 pt-3 border-t border-slate-200">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <p className="text-xs font-semibold text-red-700">
+                  Plaintiff Secrets ({roster.plaintiff})
+                </p>
+                <ul className="space-y-1.5 text-xs text-slate-700 list-disc pl-4">
+                  {caseFile.plaintiff.confidentialFacts.map((fact, idx) => (
+                    <li key={idx}>{fact}</li>
+                  ))}
+                </ul>
+                <p className="text-xs text-amber-800">
+                  Weakness: {caseFile.plaintiff.vulnerability}
+                </p>
+              </div>
+              <div className="space-y-2">
+                <p className="text-xs font-semibold text-blue-700">
+                  Defense Secrets ({roster.defense})
+                </p>
+                <ul className="space-y-1.5 text-xs text-slate-700 list-disc pl-4">
+                  {caseFile.defense.confidentialFacts.map((fact, idx) => (
+                    <li key={idx}>{fact}</li>
+                  ))}
+                </ul>
+                <p className="text-xs text-amber-800">
+                  Weakness: {caseFile.defense.vulnerability}
+                </p>
+              </div>
             </div>
-            <div className="space-y-2">
-              <p className="text-xs font-semibold text-blue-700">
-                Defense Secrets ({roster.defense})
-              </p>
-              <ul className="space-y-1.5 text-xs text-slate-700 list-disc pl-4">
-                {caseFile.defense.confidentialFacts.map((fact, idx) => (
-                  <li key={idx}>{fact}</li>
-                ))}
-              </ul>
-              <p className="text-xs text-amber-800">
-                Weakness: {caseFile.defense.vulnerability}
-              </p>
-            </div>
+
+            {caseFile.witnesses && caseFile.witnesses.length > 0 && (
+              <div className="pt-3 border-t border-slate-200 space-y-2">
+                <p className="text-xs font-semibold text-slate-800">
+                  Unsealed Witness Hooks
+                </p>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                  {caseFile.witnesses.map((w) => (
+                    <div
+                      key={w.id}
+                      className="p-2.5 rounded bg-slate-100 border border-slate-200 text-xs text-slate-700 space-y-1"
+                    >
+                      <p className="font-semibold text-slate-900">
+                        {w.name} ({w.role})
+                      </p>
+                      <p>{w.crossExamHook}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         )}
       </section>
@@ -154,6 +177,22 @@ export function OpenVerdictView({
             based on the facts and Hidden Truth.
           </p>
         </div>
+
+        {caseFile.statutes && caseFile.statutes.length > 0 && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            {caseFile.statutes.map((st, idx) => (
+              <div
+                key={idx}
+                className="p-3 rounded-lg bg-slate-900/70 border border-slate-800 space-y-1"
+              >
+                <p className="text-xs font-mono font-semibold text-amber-300">
+                  {st.code} · {st.title}
+                </p>
+                <p className="text-xs text-slate-300 leading-relaxed">{st.summary}</p>
+              </div>
+            ))}
+          </div>
+        )}
 
         <div className="space-y-3">
           {caseFile.judge.criteria.map((c, idx) => {

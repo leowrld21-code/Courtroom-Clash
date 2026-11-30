@@ -3,6 +3,7 @@ import type {
   CaseFile,
   ClientRoomView,
   CriterionEvaluation,
+  MotionKind,
   ObjectionGrounds,
   RoleId,
   SoundCueId,
@@ -196,14 +197,29 @@ export function useCourtroomSocket() {
       send({ type: 'trial:timer', action, seconds }),
     presentExhibit: (exhibitId: string) => send({ type: 'trial:present_exhibit', exhibitId }),
     playWildcard: () => send({ type: 'trial:play_wildcard' }),
-    startHotSeat: (witnessSide: 'plaintiff' | 'defense', promptNote?: string) =>
-      send({ type: 'trial:hot_seat_start', witnessSide, promptNote }),
+    startHotSeat: (
+      witnessSide: 'plaintiff' | 'defense' | 'neutral',
+      promptNote?: string,
+      witnessId?: string
+    ) => send({ type: 'trial:hot_seat_start', witnessSide, promptNote, witnessId }),
     nextHotSeat: () => send({ type: 'trial:hot_seat_next' }),
     endHotSeat: () => send({ type: 'trial:hot_seat_end' }),
     raiseObjection: (grounds: ObjectionGrounds) =>
       send({ type: 'trial:objection_raise', grounds }),
-    ruleObjection: (ruling: 'SUSTAINED' | 'OVERRULED') =>
-      send({ type: 'trial:objection_rule', ruling }),
+    ruleObjection: (ruling: 'SUSTAINED' | 'OVERRULED', strikeExhibitId?: string) =>
+      send({ type: 'trial:objection_rule', ruling, strikeExhibitId }),
+    revealLateDiscovery: () => send({ type: 'trial:reveal_late_discovery' }),
+    filePretrialMotion: (kind: MotionKind, argument?: string) =>
+      send({ type: 'trial:motion_file', kind, argument }),
+    rulePretrialMotion: (motionId: string, decision: 'GRANTED' | 'DENIED') =>
+      send({ type: 'trial:motion_rule', motionId, decision }),
+    toggleExhibitStrike: (exhibitId: string, reason?: string) =>
+      send({ type: 'trial:exhibit_strike_toggle', exhibitId, reason }),
+    respondStrike: (decision: 'AGREE' | 'DECLINE') =>
+      send({ type: 'trial:strike_respond', decision }),
+    offerSettlement: (terms: string) => send({ type: 'trial:settlement_offer', terms }),
+    respondSettlement: (decision: 'ACCEPT' | 'REJECT') =>
+      send({ type: 'trial:settlement_respond', decision }),
     updateJudgeNotes: (notes: string) => send({ type: 'trial:judge_notes', notes }),
     triggerSoundCue: (cue: SoundCueId) => send({ type: 'trial:sound_cue', cue }),
     toDeliberation: () => send({ type: 'trial:to_deliberation' }),

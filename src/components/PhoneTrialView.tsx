@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   AlertTriangle,
+  BookOpen,
   CheckCircle2,
   Clock,
   FileText,
@@ -13,12 +14,14 @@ import {
   ShieldAlert,
   Sparkles,
   UserCheck,
+  Users,
   X,
 } from 'lucide-react';
 import type {
   CaseFile,
   ClientRoomView,
   CriterionEvaluation,
+  MotionKind,
   ObjectionGrounds,
   SoundCueId,
   TrialStage,
@@ -38,11 +41,22 @@ interface PhoneTrialViewProps {
   onControlTimer: (action: 'start' | 'pause' | 'reset' | 'preset', seconds?: number) => void;
   onPresentExhibit: (exhibitId: string) => void;
   onPlayWildcard: () => void;
-  onStartHotSeat: (witnessSide: 'plaintiff' | 'defense', promptNote?: string) => void;
+  onStartHotSeat: (
+    witnessSide: 'plaintiff' | 'defense' | 'neutral',
+    promptNote?: string,
+    witnessId?: string
+  ) => void;
   onNextHotSeat: () => void;
   onEndHotSeat: () => void;
   onRaiseObjection: (grounds: ObjectionGrounds) => void;
-  onRuleObjection: (ruling: 'SUSTAINED' | 'OVERRULED') => void;
+  onRuleObjection: (ruling: 'SUSTAINED' | 'OVERRULED', strikeExhibitId?: string) => void;
+  onRevealLateDiscovery: () => void;
+  onFilePretrialMotion: (kind: MotionKind, argument?: string) => void;
+  onRulePretrialMotion: (motionId: string, decision: 'GRANTED' | 'DENIED') => void;
+  onToggleExhibitStrike: (exhibitId: string, reason?: string) => void;
+  onRespondStrike: (decision: 'AGREE' | 'DECLINE') => void;
+  onOfferSettlement: (terms: string) => void;
+  onRespondSettlement: (decision: 'ACCEPT' | 'REJECT') => void;
   onUpdateJudgeNotes: (notes: string) => void;
   onTriggerSoundCue: (cue: SoundCueId) => void;
   onToDeliberation: () => void;
@@ -65,6 +79,24 @@ const OBJECTION_GROUNDS: ObjectionGrounds[] = [
   'Facts Not in Evidence',
 ];
 
+const MOTION_PRESETS: { kind: MotionKind; title: string; summary: string }[] = [
+  {
+    kind: 'EXCLUDE_SCOPE',
+    title: 'Motion in Limine (Limit Scope)',
+    summary: 'Restrict speculative character attacks or unrelated tangents.',
+  },
+  {
+    kind: 'EXPEDITED_CLOCK',
+    title: 'Motion for +30s Argument Time',
+    summary: 'Add 30 bonus seconds to the shared speaking timer once granted.',
+  },
+  {
+    kind: 'COMPEL_THEORY',
+    title: 'Motion to Compel 1-Sentence Theory',
+    summary: 'Require opposing counsel to commit to a 1-sentence core claim.',
+  },
+];
+
 export function PhoneTrialView({
   room,
   onMarkBriefReady,
@@ -78,6 +110,13 @@ export function PhoneTrialView({
   onEndHotSeat,
   onRaiseObjection,
   onRuleObjection,
+  onRevealLateDiscovery,
+  onFilePretrialMotion,
+  onRulePretrialMotion,
+  onToggleExhibitStrike,
+  onRespondStrike,
+  onOfferSettlement,
+  onRespondSettlement,
   onUpdateJudgeNotes,
   onTriggerSoundCue,
   onToDeliberation,
@@ -90,6 +129,10 @@ export function PhoneTrialView({
   const [objectionModalOpen, setObjectionModalOpen] = useState(false);
   const [hotSeatPromptInput, setHotSeatPromptInput] = useState('');
   const [hotSeatModalOpen, setHotSeatModalOpen] = useState(false);
+  const [motionModalOpen, setMotionModalOpen] = useState(false);
+  const [motionArgumentInput, setMotionArgumentInput] = useState('');
+  const [settlementModalOpen, setSettlementModalOpen] = useState(false);
+  const [settlementTermsInput, setSettlementTermsInput] = useState('');
 
   const prevObjectionIdRef = useRef<string | null>(null);
   const prevObjectionsLenRef = useRef<number>(room.objections.length);
@@ -301,6 +344,62 @@ export function PhoneTrialView({
                   {myBrief.vulnerability}
                 </p>
               </div>
+
+              {room.casePublic.statutes && room.casePublic.statutes.length > 0 && (
+                <div className="pt-4 border-t border-slate-200 space-y-2.5">
+                  <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-slate-500">
+                    <BookOpen className="w-4 h-4 text-slate-600" />
+                    <span>Applicable Law &amp; Statutes</span>
+                  </div>
+                  <div className="space-y-2">
+                    {room.casePublic.statutes.map((st, idx) => (
+                      <div
+                        key={idx}
+                        className="p-3 rounded-lg bg-white border border-slate-200 space-y-1"
+                      >
+                        <p className="text-xs font-mono font-semibold text-slate-900">
+                          {st.code} · {st.title}
+                        </p>
+                        <p className="text-xs text-slate-700 leading-relaxed">{st.summary}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {room.casePublic.witnessesPublic && room.casePublic.witnessesPublic.length > 0 && (
+                <div className="pt-4 border-t border-slate-200 space-y-2.5">
+                  <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-slate-500">
+                    <Users className="w-4 h-4 text-slate-600" />
+                    <span>Witness Roster &amp; Cross-Exam Angles</span>
+                  </div>
+                  <div className="space-y-2">
+                    {room.casePublic.witnessesPublic.map((w) => {
+                      const hook = room.witnessCrossHooks?.[w.id];
+                      return (
+                        <div
+                          key={w.id}
+                          className="p-3 rounded-lg bg-white border border-slate-200 space-y-1"
+                        >
+                          <p className="text-xs font-semibold text-slate-900">
+                            {w.name}{' '}
+                            <span className="font-normal text-slate-500">· {w.role}</span>
+                          </p>
+                          <p className="text-xs text-slate-700 leading-relaxed">
+                            {w.directTestimony}
+                          </p>
+                          {hook && (
+                            <p className="p-2 rounded bg-slate-100 border border-slate-200 text-xs text-slate-800">
+                              <span className="font-semibold text-amber-900">Cross-Exam Angle: </span>
+                              {hook}
+                            </p>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </section>
 
             {/* Wildcard Preview */}
@@ -358,6 +457,21 @@ export function PhoneTrialView({
                   </div>
                 ))}
               </div>
+              {room.casePublic.statutes && room.casePublic.statutes.length > 0 && (
+                <div className="pt-3 border-t border-slate-200 space-y-2">
+                  <p className="text-xs font-mono uppercase tracking-wider text-slate-500">
+                    Applicable Statutes &amp; Doctrines
+                  </p>
+                  {room.casePublic.statutes.map((st, idx) => (
+                    <div key={idx} className="text-xs text-slate-700">
+                      <span className="font-mono font-semibold text-slate-900">
+                        {st.code} ({st.title}):
+                      </span>{' '}
+                      {st.summary}
+                    </div>
+                  ))}
+                </div>
+              )}
             </section>
 
             <section className="bg-[#131C2E] border border-amber-500/40 rounded-xl p-5 space-y-3">
@@ -372,6 +486,33 @@ export function PhoneTrialView({
                 ))}
               </ul>
             </section>
+
+            {room.casePublic.witnessesPublic && room.casePublic.witnessesPublic.length > 0 && (
+              <section className="bg-[#131C2E] border border-slate-800 rounded-xl p-5 space-y-3">
+                <h3 className="font-display text-lg font-semibold text-slate-100">
+                  Subpoenaed Witnesses &amp; Bench Hooks
+                </h3>
+                <div className="space-y-2">
+                  {room.casePublic.witnessesPublic.map((w) => (
+                    <div
+                      key={w.id}
+                      className="p-3 rounded-lg bg-slate-900 border border-slate-800 space-y-1 text-xs"
+                    >
+                      <p className="font-semibold text-slate-100">
+                        {w.name} <span className="font-normal text-slate-400">· {w.role}</span>
+                      </p>
+                      <p className="text-slate-300">{w.directTestimony}</p>
+                      {room.witnessCrossHooks?.[w.id] && (
+                        <p className="text-amber-200">
+                          <span className="font-semibold">Bench Hook: </span>
+                          {room.witnessCrossHooks[w.id]}
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
           </div>
         )}
       </main>
@@ -391,9 +532,12 @@ export function PhoneTrialView({
         publicSummary: room.casePublic.publicSummary,
         claimOrCharge: room.casePublic.claimOrCharge,
         reliefSought: room.casePublic.reliefSought,
+        statutes: room.casePublic.statutes,
+        witnesses: room.unsealedCase.witnesses,
         plaintiff: room.unsealedCase.plaintiff,
         defense: room.unsealedCase.defense,
         judge: room.unsealedCase.judge,
+        lateDiscovery: room.casePublic.lateDiscovery,
         hiddenTruth: room.unsealedCase.hiddenTruth,
       };
 
@@ -502,9 +646,12 @@ export function PhoneTrialView({
       publicSummary: room.casePublic.publicSummary,
       claimOrCharge: room.casePublic.claimOrCharge,
       reliefSought: room.casePublic.reliefSought,
+      statutes: room.casePublic.statutes,
+      witnesses: room.unsealedCase.witnesses,
       plaintiff: room.unsealedCase.plaintiff,
       defense: room.unsealedCase.defense,
       judge: room.unsealedCase.judge,
+      lateDiscovery: room.casePublic.lateDiscovery,
       hiddenTruth: room.unsealedCase.hiddenTruth,
     };
 
@@ -541,7 +688,11 @@ export function PhoneTrialView({
   const myWildcardPlayed = counselSide
     ? room.playedWildcards.some((w) => w.side === counselSide)
     : false;
+  const myMotionFiled = counselSide
+    ? room.pretrialMotions.some((m) => m.filedBy === counselSide)
+    : false;
   const isSubmitted = (exId: string) => room.submittedExhibits.some((s) => s.exhibit.id === exId);
+  const latestUnstruckExhibit = [...room.submittedExhibits].reverse().find((s) => !s.struck);
 
   return (
     <main className="max-w-5xl mx-auto px-4 sm:px-6 py-6 space-y-5">
@@ -608,9 +759,10 @@ export function PhoneTrialView({
           <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-900 border border-slate-800 rounded-lg">
             {(
               [
-                { id: 'OPENING', label: '01. Opening' },
-                { id: 'EVIDENCE', label: '02. Evidence' },
-                { id: 'CLOSING', label: '03. Closing' },
+                { id: 'MOTIONS', label: '01. Motions' },
+                { id: 'OPENING', label: '02. Opening' },
+                { id: 'EVIDENCE', label: '03. Evidence' },
+                { id: 'CLOSING', label: '04. Closing' },
               ] as const
             ).map((s) => {
               return (
@@ -634,14 +786,26 @@ export function PhoneTrialView({
           </div>
 
           {canControl && (
-            <button
-              type="button"
-              onClick={onToDeliberation}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-slate-950 bg-amber-400 rounded-lg hover:bg-amber-300 transition-colors cursor-pointer"
-            >
-              <Gavel className="w-3.5 h-3.5" />
-              <span>{isTwoPlayer ? 'Proceed to Open Verdict' : 'Close Hearing & Rule'}</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              {!room.lateDiscoveryRevealed && (
+                <button
+                  type="button"
+                  onClick={onRevealLateDiscovery}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-amber-200 bg-amber-950/50 border border-amber-600/60 rounded-lg hover:bg-amber-950/80 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>Unseal Discovery</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onToDeliberation}
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-slate-950 bg-amber-400 rounded-lg hover:bg-amber-300 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Gavel className="w-3.5 h-3.5" />
+                <span>{isTwoPlayer ? 'Proceed to Open Verdict' : 'Close Hearing & Rule'}</span>
+              </button>
+            </div>
           )}
         </div>
       </section>
@@ -657,11 +821,20 @@ export function PhoneTrialView({
                 {room.hotSeat.maxQuestions}
               </p>
               <p className="text-sm font-semibold text-slate-100">
-                {room.hotSeat.witnessSide === 'plaintiff'
-                  ? `${room.seats.plaintiff.name} (${room.casePublic.plaintiffClientName})`
-                  : `${room.seats.defense.name} (${room.casePublic.defenseClientName})`}{' '}
-                is on the stand!
+                {room.hotSeat.witnessName
+                  ? `Witness ${room.hotSeat.witnessName} (${room.hotSeat.witnessRole}) is on the stand!`
+                  : `${
+                      room.hotSeat.witnessSide === 'plaintiff'
+                        ? `${room.seats.plaintiff.name} (${room.casePublic.plaintiffClientName})`
+                        : `${room.seats.defense.name} (${room.casePublic.defenseClientName})`
+                    } is on the stand!`}
               </p>
+              {room.hotSeat.witnessTestimony && (
+                <p className="text-xs text-slate-200 leading-relaxed">
+                  <span className="font-semibold text-amber-200">Sworn Statement: </span>
+                  {room.hotSeat.witnessTestimony}
+                </p>
+              )}
               <p className="text-xs text-amber-100/90">{room.hotSeat.promptNote}</p>
             </div>
           </div>
@@ -718,10 +891,134 @@ export function PhoneTrialView({
       {/* TAB 1: Private Phone Controls */}
       {activeTab === 'my-file' && (
         <div className="space-y-5">
+          {/* Late Discovery Alert Banner on My File */}
+          {room.lateDiscoveryRevealed && room.casePublic.lateDiscovery && (
+            <section className="bg-amber-950/35 border border-amber-500/60 rounded-xl p-4 space-y-1.5">
+              <p className="text-xs font-mono text-amber-300">
+                {room.casePublic.lateDiscovery.code} · Late Discovery Unsealed
+              </p>
+              <h2 className="font-display text-base font-semibold text-slate-50">
+                {room.casePublic.lateDiscovery.title}
+              </h2>
+              <p className="text-xs text-slate-200">{room.casePublic.lateDiscovery.summary}</p>
+              <p className="text-xs font-medium text-amber-200">
+                Impact: {room.casePublic.lateDiscovery.impactNote}
+              </p>
+            </section>
+          )}
+
+          {/* Pre-Trial Hearing & Motions Panel */}
+          {(room.stage === 'MOTIONS' || room.pretrialMotions.length > 0) && (
+            <section className="bg-[#131C2E] border border-slate-800 rounded-xl p-5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="font-display text-lg font-semibold text-slate-100">
+                    Pre-Trial Hearing &amp; Motions
+                  </h2>
+                  <p className="text-xs text-slate-400">
+                    Each counsel may file 1 procedural motion before Opening Statements.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {counselSide && room.stage === 'MOTIONS' && (
+                    <button
+                      type="button"
+                      disabled={myMotionFiled}
+                      onClick={() => {
+                        setMotionArgumentInput('');
+                        setMotionModalOpen(true);
+                      }}
+                      className="px-3.5 py-2 text-xs font-semibold rounded-lg bg-slate-800 border border-slate-700 text-slate-100 hover:border-amber-400 disabled:opacity-50 cursor-pointer"
+                    >
+                      {myMotionFiled ? 'Motion Filed' : 'File Pre-Trial Motion'}
+                    </button>
+                  )}
+                  {canControl && room.stage === 'MOTIONS' && (
+                    <button
+                      type="button"
+                      onClick={() => onSetStage('OPENING')}
+                      className="px-3.5 py-2 text-xs font-semibold rounded-lg bg-amber-400 text-slate-950 hover:bg-amber-300 cursor-pointer"
+                    >
+                      Begin Opening
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {room.pretrialMotions.length === 0 ? (
+                <p className="text-xs text-slate-400 p-3 rounded-lg bg-slate-900 border border-slate-800">
+                  No motions filed yet. Counsels may file a motion or advance directly to Opening.
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {room.pretrialMotions.map((motion) => {
+                    const canRuleMotion =
+                      motion.status === 'PENDING' &&
+                      (isTwoPlayer
+                        ? Boolean(counselSide) || room.isHost
+                        : role === 'judge' || room.isHost);
+                    return (
+                      <div
+                        key={motion.id}
+                        className="p-3.5 rounded-lg bg-slate-900 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      >
+                        <div className="space-y-1">
+                          <p className="text-xs font-mono text-amber-300">
+                            {motion.filedBy === 'plaintiff'
+                              ? `${room.seats.plaintiff.name} (Plaintiff)`
+                              : `${room.seats.defense.name} (Defense)`}{' '}
+                            · {motion.title} ·{' '}
+                            <span
+                              className={
+                                motion.status === 'GRANTED'
+                                  ? 'text-emerald-400'
+                                  : motion.status === 'DENIED'
+                                    ? 'text-red-400'
+                                    : 'text-slate-300'
+                              }
+                            >
+                              {motion.status}
+                            </span>
+                          </p>
+                          <p className="text-sm text-slate-200">{motion.argument}</p>
+                        </div>
+
+                        {canRuleMotion && (
+                          <div className="flex items-center gap-2 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                soundFX.playGavelStrike();
+                                onRulePretrialMotion(motion.id, 'GRANTED');
+                              }}
+                              className="px-3 py-1.5 text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg cursor-pointer"
+                            >
+                              {isTwoPlayer ? 'Stipulate (Grant)' : 'Grant'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                soundFX.playGavelStrike();
+                                onRulePretrialMotion(motion.id, 'DENIED');
+                              }}
+                              className="px-3 py-1.5 text-xs font-semibold bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 rounded-lg cursor-pointer"
+                            >
+                              {isTwoPlayer ? 'Note & Deny' : 'Deny'}
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          )}
+
           {counselSide && myBrief && (
             <>
-              {/* Counsel Action Bar: Objection, Hot Seat, Wildcard */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {/* Counsel Action Bar: Objection, Hot Seat, Wildcard, Settlement */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                 <button
                   type="button"
                   disabled={Boolean(room.pendingObjection)}
@@ -757,6 +1054,19 @@ export function PhoneTrialView({
                 >
                   <Sparkles className="w-4 h-4" />
                   <span>{myWildcardPlayed ? 'Wildcard Played' : `Play: ${myBrief.wildcard.title}`}</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={room.stage === 'CLOSING' || Boolean(room.pendingSettlement)}
+                  onClick={() => {
+                    setSettlementTermsInput('');
+                    setSettlementModalOpen(true);
+                  }}
+                  className="py-3 px-4 rounded-xl bg-emerald-950/40 border border-emerald-600/60 text-emerald-200 hover:bg-emerald-950/70 disabled:opacity-45 text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <Gavel className="w-4 h-4" />
+                  <span>{room.stage === 'CLOSING' ? 'Settlements Closed' : 'Offer Settlement'}</span>
                 </button>
               </div>
 
@@ -820,6 +1130,51 @@ export function PhoneTrialView({
                   {myBrief.wildcard.description}
                 </p>
               </section>
+
+              {/* Applicable Statutes & Private Witness Cross-Exam Hooks */}
+              {((room.casePublic.statutes && room.casePublic.statutes.length > 0) ||
+                (room.casePublic.witnessesPublic &&
+                  room.witnessCrossHooks &&
+                  Object.keys(room.witnessCrossHooks).length > 0)) && (
+                <section className="bg-[#131C2E] border border-slate-800 rounded-xl p-5 space-y-3">
+                  <h2 className="font-display text-lg font-semibold text-slate-100">
+                    Statutes &amp; Witness Cross-Exam Hooks
+                  </h2>
+                  {room.casePublic.statutes && room.casePublic.statutes.length > 0 && (
+                    <div className="space-y-2">
+                      {room.casePublic.statutes.map((st, idx) => (
+                        <div
+                          key={idx}
+                          className="p-3 rounded-lg bg-slate-900 border border-slate-800 space-y-0.5 text-xs"
+                        >
+                          <p className="font-mono font-semibold text-amber-300">
+                            {st.code} · {st.title}
+                          </p>
+                          <p className="text-slate-300">{st.summary}</p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {room.casePublic.witnessesPublic &&
+                    room.witnessCrossHooks &&
+                    room.casePublic.witnessesPublic
+                      .filter((w) => Boolean(room.witnessCrossHooks?.[w.id]))
+                      .map((w) => (
+                        <div
+                          key={w.id}
+                          className="p-3 rounded-lg bg-slate-900 border border-amber-500/30 space-y-1 text-xs"
+                        >
+                          <p className="font-semibold text-slate-100">
+                            {w.name} <span className="font-normal text-slate-400">({w.role})</span>
+                          </p>
+                          <p className="text-amber-200">
+                            <span className="font-semibold">Cross-Exam Hook: </span>
+                            {room.witnessCrossHooks![w.id]}
+                          </p>
+                        </div>
+                      ))}
+                </section>
+              )}
             </>
           )}
 
@@ -861,6 +1216,39 @@ export function PhoneTrialView({
                 </ul>
               </section>
 
+              {((room.casePublic.statutes && room.casePublic.statutes.length > 0) ||
+                (room.casePublic.witnessesPublic && room.casePublic.witnessesPublic.length > 0)) && (
+                <section className="bg-[#131C2E] border border-slate-800 rounded-xl p-5 space-y-3">
+                  <h2 className="font-display text-lg font-semibold text-slate-100">
+                    Statutes &amp; Witness Bench Hooks
+                  </h2>
+                  {room.casePublic.statutes?.map((st, idx) => (
+                    <div
+                      key={idx}
+                      className="p-3 rounded-lg bg-slate-900 border border-slate-800 space-y-0.5 text-xs"
+                    >
+                      <p className="font-mono font-semibold text-amber-300">
+                        {st.code} · {st.title}
+                      </p>
+                      <p className="text-slate-300">{st.summary}</p>
+                    </div>
+                  ))}
+                  {room.casePublic.witnessesPublic?.map((w) => (
+                    <div
+                      key={w.id}
+                      className="p-3 rounded-lg bg-slate-900 border border-amber-500/30 space-y-1 text-xs"
+                    >
+                      <p className="font-semibold text-slate-100">
+                        {w.name} <span className="font-normal text-slate-400">({w.role})</span>
+                      </p>
+                      {room.witnessCrossHooks?.[w.id] && (
+                        <p className="text-amber-200">{room.witnessCrossHooks[w.id]}</p>
+                      )}
+                    </div>
+                  ))}
+                </section>
+              )}
+
               <section className="bg-[#131C2E] border border-slate-800 rounded-xl p-5 space-y-2">
                 <label
                   htmlFor="phone-judge-notes"
@@ -891,6 +1279,90 @@ export function PhoneTrialView({
             </section>
           )}
 
+          {room.lateDiscoveryRevealed && room.casePublic.lateDiscovery && (
+            <section className="bg-amber-950/35 border border-amber-500/60 rounded-xl p-5 space-y-2">
+              <div className="flex items-center justify-between text-xs font-mono text-amber-300">
+                <span className="inline-flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>{room.casePublic.lateDiscovery.code} · Late Discovery Unsealed</span>
+                </span>
+                <span>Neutral Court Filing</span>
+              </div>
+              <h2 className="font-display text-lg font-semibold text-slate-50">
+                {room.casePublic.lateDiscovery.title}
+              </h2>
+              <p className="text-sm text-slate-200 leading-relaxed">
+                {room.casePublic.lateDiscovery.summary}
+              </p>
+              <p className="text-xs font-medium text-amber-200">
+                Impact: {room.casePublic.lateDiscovery.impactNote}
+              </p>
+            </section>
+          )}
+
+          {room.casePublic.statutes && room.casePublic.statutes.length > 0 && (
+            <section className="bg-[#131C2E] border border-slate-800 rounded-xl p-5 space-y-2.5">
+              <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-amber-300">
+                <BookOpen className="w-4 h-4" />
+                <span>Applicable Laws &amp; Statutes</span>
+              </div>
+              <div className="space-y-2">
+                {room.casePublic.statutes.map((st, idx) => (
+                  <div
+                    key={idx}
+                    className="p-3 rounded-lg bg-slate-900 border border-slate-800 space-y-0.5 text-xs"
+                  >
+                    <p className="font-mono font-semibold text-slate-100">
+                      {st.code} · {st.title}
+                    </p>
+                    <p className="text-slate-300">{st.summary}</p>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {room.casePublic.witnessesPublic && room.casePublic.witnessesPublic.length > 0 && (
+            <section className="bg-[#131C2E] border border-slate-800 rounded-xl p-5 space-y-3">
+              <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-amber-300">
+                <Users className="w-4 h-4" />
+                <span>Subpoenaed Witnesses ({room.casePublic.witnessesPublic.length})</span>
+              </div>
+              <div className="space-y-2.5">
+                {room.casePublic.witnessesPublic.map((w) => (
+                  <div
+                    key={w.id}
+                    className="p-3.5 rounded-lg bg-slate-900 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  >
+                    <div className="space-y-1">
+                      <p className="text-xs font-mono text-slate-400">
+                        {w.side === 'plaintiff'
+                          ? 'Plaintiff Witness'
+                          : w.side === 'defense'
+                            ? 'Defense Witness'
+                            : 'Neutral Witness'}{' '}
+                        · {w.role}
+                      </p>
+                      <p className="text-sm font-semibold text-slate-100">{w.name}</p>
+                      <p className="text-xs text-slate-300 leading-relaxed">{w.directTestimony}</p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={Boolean(room.hotSeat?.active)}
+                      onClick={() => {
+                        soundFX.playObjectionSting();
+                        onStartHotSeat(w.side, undefined, w.id);
+                      }}
+                      className="px-3 py-1.5 text-xs font-semibold bg-amber-950/60 border border-amber-600/60 text-amber-200 hover:bg-amber-900/70 disabled:opacity-45 rounded-lg shrink-0 cursor-pointer"
+                    >
+                      Call to Stand
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
           <section className="space-y-3">
             <h2 className="font-display text-lg font-semibold text-slate-100">
               Exhibits Entered into Evidence ({room.submittedExhibits.length})
@@ -904,20 +1376,60 @@ export function PhoneTrialView({
               room.submittedExhibits.map((item) => (
                 <article
                   key={item.exhibit.id}
-                  className="bg-[#F8FAFC] text-slate-900 rounded-xl p-5 space-y-1.5 shadow"
+                  className={`bg-[#F8FAFC] text-slate-900 rounded-xl p-5 space-y-2 shadow border ${
+                    item.struck ? 'opacity-65 border-red-300' : 'border-slate-200'
+                  }`}
                 >
-                  <p className="text-xs font-mono text-slate-500">
-                    {item.exhibit.code} ·{' '}
-                    <span className={item.side === 'plaintiff' ? 'text-red-700' : 'text-blue-700'}>
-                      {item.side === 'plaintiff'
-                        ? `${room.seats.plaintiff.name} (Plaintiff)`
-                        : `${room.seats.defense.name} (Defense)`}
-                    </span>
-                  </p>
-                  <h3 className="font-display text-base font-semibold text-slate-950">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <p className="font-mono text-slate-500">
+                      {item.exhibit.code} ·{' '}
+                      <span className={item.side === 'plaintiff' ? 'text-red-700' : 'text-blue-700'}>
+                        {item.side === 'plaintiff'
+                          ? `${room.seats.plaintiff.name} (Plaintiff)`
+                          : `${room.seats.defense.name} (Defense)`}
+                      </span>
+                      {item.struck && (
+                        <span className="ml-2 font-semibold text-red-700">
+                          · STRUCK FROM RECORD
+                        </span>
+                      )}
+                    </p>
+                    {!isTwoPlayer && (role === 'judge' || room.isHost) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          soundFX.playGavelStrike();
+                          onToggleExhibitStrike(item.exhibit.id);
+                        }}
+                        className="px-2.5 py-1 text-[11px] font-semibold rounded border border-slate-300 bg-slate-100 hover:bg-slate-200 text-slate-800 cursor-pointer"
+                      >
+                        {item.struck ? 'Reinstate' : 'Strike from Record'}
+                      </button>
+                    )}
+                    {isTwoPlayer && counselSide && !item.struck && (
+                      <button
+                        type="button"
+                        disabled={Boolean(room.pendingStrike)}
+                        onClick={() =>
+                          onToggleExhibitStrike(item.exhibit.id, 'Proposed Strike from the Record')
+                        }
+                        className="px-2.5 py-1 text-[11px] font-semibold rounded border border-slate-300 bg-slate-100 hover:bg-slate-200 disabled:opacity-50 text-slate-800 cursor-pointer"
+                      >
+                        Propose Strike
+                      </button>
+                    )}
+                  </div>
+                  <h3
+                    className={`font-display text-base font-semibold text-slate-950 ${
+                      item.struck ? 'line-through' : ''
+                    }`}
+                  >
                     {item.exhibit.title}
                   </h3>
                   <p className="text-sm text-slate-700">{item.exhibit.summary}</p>
+                  {item.struck && item.struckReason && (
+                    <p className="text-xs font-medium text-red-700">Reason: {item.struckReason}</p>
+                  )}
                 </article>
               ))
             )}
@@ -1015,7 +1527,36 @@ export function PhoneTrialView({
               className="w-full px-3.5 py-2.5 text-sm rounded-lg bg-slate-900 border border-slate-700 text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-amber-400"
             />
 
-            <div className="grid grid-cols-1 gap-2.5">
+            <div className="grid grid-cols-1 gap-2.5 max-h-[55vh] overflow-y-auto pr-1">
+              {room.casePublic.witnessesPublic && room.casePublic.witnessesPublic.length > 0 && (
+                <div className="space-y-2 pb-2 border-b border-slate-800">
+                  <p className="text-[11px] font-mono uppercase tracking-wider text-slate-400">
+                    Case Witnesses
+                  </p>
+                  {room.casePublic.witnessesPublic.map((w) => (
+                    <button
+                      key={w.id}
+                      type="button"
+                      onClick={() => {
+                        soundFX.playObjectionSting();
+                        onStartHotSeat(w.side, hotSeatPromptInput.trim() || undefined, w.id);
+                        setHotSeatPromptInput('');
+                        setHotSeatModalOpen(false);
+                      }}
+                      className="w-full text-left py-2.5 px-3.5 rounded-lg bg-slate-900 border border-slate-700 hover:border-amber-400 text-slate-100 space-y-0.5 cursor-pointer"
+                    >
+                      <p className="text-sm font-semibold">
+                        Call {w.name} <span className="font-normal text-slate-400">({w.role})</span>
+                      </p>
+                      <p className="text-xs text-slate-400 line-clamp-1">{w.publicSummary}</p>
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              <p className="text-[11px] font-mono uppercase tracking-wider text-slate-400">
+                Opposing Counsel / Party
+              </p>
               {role !== 'plaintiff' && (
                 <button
                   type="button"
@@ -1075,31 +1616,266 @@ export function PhoneTrialView({
             </div>
 
             {role === 'judge' ? (
+              <div className="space-y-3 pt-1">
+                <div className="grid grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundFX.playGavelStrike();
+                      onRuleObjection('SUSTAINED');
+                    }}
+                    className="py-3 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold cursor-pointer"
+                  >
+                    Sustained
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundFX.playGavelStrike();
+                      onRuleObjection('OVERRULED');
+                    }}
+                    className="py-3 px-4 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100 text-sm font-semibold cursor-pointer"
+                  >
+                    Overruled
+                  </button>
+                </div>
+                {latestUnstruckExhibit && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundFX.playGavelStrike();
+                      onRuleObjection('SUSTAINED', latestUnstruckExhibit.exhibit.id);
+                    }}
+                    className="w-full py-2.5 px-4 rounded-lg bg-red-950/70 hover:bg-red-900/80 border border-red-600/60 text-red-200 text-xs font-semibold cursor-pointer"
+                  >
+                    Sustain &amp; Strike Latest ({latestUnstruckExhibit.exhibit.code}:{' '}
+                    {latestUnstruckExhibit.exhibit.title})
+                  </button>
+                )}
+              </div>
+            ) : (
+              <p className="text-xs font-mono text-amber-300">
+                Waiting for Judge {room.seats.judge.name} to rule...
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Counsel Files Pre-Trial Motion */}
+      {motionModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="w-full max-w-md bg-[#131C2E] border border-slate-700 rounded-xl p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="font-display text-xl font-semibold text-slate-100">
+                File Pre-Trial Motion
+              </h2>
+              <button
+                type="button"
+                onClick={() => setMotionModalOpen(false)}
+                className="p-1.5 text-slate-400 hover:text-slate-100 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <input
+              type="text"
+              value={motionArgumentInput}
+              onChange={(e) => setMotionArgumentInput(e.target.value)}
+              placeholder="Optional 1-line argument for the Bench..."
+              className="w-full px-3.5 py-2.5 text-sm rounded-lg bg-slate-900 border border-slate-700 text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-amber-400"
+            />
+            <div className="space-y-2">
+              {MOTION_PRESETS.map((preset) => (
+                <button
+                  key={preset.kind}
+                  type="button"
+                  onClick={() => {
+                    onFilePretrialMotion(preset.kind, motionArgumentInput.trim() || undefined);
+                    setMotionArgumentInput('');
+                    setMotionModalOpen(false);
+                  }}
+                  className="w-full text-left p-3.5 rounded-lg bg-slate-900 border border-slate-700 hover:border-amber-400 space-y-1 cursor-pointer"
+                >
+                  <p className="text-sm font-semibold text-slate-100">{preset.title}</p>
+                  <p className="text-xs text-slate-400">{preset.summary}</p>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Counsel Sends Settlement Offer */}
+      {settlementModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="w-full max-w-md bg-[#131C2E] border border-emerald-600/50 rounded-xl p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="font-display text-xl font-semibold text-slate-100">
+                Propose Settlement
+              </h2>
+              <button
+                type="button"
+                onClick={() => setSettlementModalOpen(false)}
+                className="p-1.5 text-slate-400 hover:text-slate-100 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <p className="text-xs text-slate-400">
+              If opposing counsel accepts, the trial ends immediately as Settled Out of Court.
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                `50% Split Compromise (${room.casePublic.reliefSought})`,
+                'Mutual Apology & Drop Claims',
+                'Public Correction & Shared Costs',
+              ].map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => setSettlementTermsInput(preset)}
+                  className="px-2.5 py-1.5 text-xs rounded-lg bg-slate-900 border border-slate-700 hover:border-emerald-400 text-slate-200 cursor-pointer"
+                >
+                  {preset}
+                </button>
+              ))}
+            </div>
+            <input
+              type="text"
+              value={settlementTermsInput}
+              onChange={(e) => setSettlementTermsInput(e.target.value)}
+              placeholder="Write 1-line settlement terms..."
+              className="w-full px-3.5 py-2.5 text-sm rounded-lg bg-slate-900 border border-slate-700 text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-emerald-400"
+            />
+            <button
+              type="button"
+              disabled={!settlementTermsInput.trim()}
+              onClick={() => {
+                onOfferSettlement(settlementTermsInput.trim());
+                setSettlementTermsInput('');
+                setSettlementModalOpen(false);
+              }}
+              className="w-full py-2.5 px-4 rounded-lg bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 text-sm font-semibold cursor-pointer"
+            >
+              Send Settlement Offer
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Pending 2-Player Exhibit Strike Confirmation */}
+      {room.pendingStrike && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="w-full max-w-md bg-[#131C2E] border border-amber-500/70 rounded-xl p-6 text-center space-y-4 shadow-2xl">
+            <p className="text-xs font-mono uppercase tracking-wider text-amber-300">
+              Proposed Strike from Record
+            </p>
+            <h2 className="font-display text-xl font-semibold text-slate-50">
+              {room.submittedExhibits.find((s) => s.exhibit.id === room.pendingStrike?.exhibitId)
+                ?.exhibit.code || 'Exhibit'}{' '}
+              ·{' '}
+              {room.submittedExhibits.find((s) => s.exhibit.id === room.pendingStrike?.exhibitId)
+                ?.exhibit.title || ''}
+            </h2>
+            <p className="text-sm text-slate-300">
+              Proposed by{' '}
+              {room.pendingStrike.proposedBy === 'plaintiff'
+                ? room.seats.plaintiff.name
+                : room.seats.defense.name}
+              : {room.pendingStrike.reason}
+            </p>
+            {counselSide && role !== room.pendingStrike.proposedBy ? (
               <div className="grid grid-cols-2 gap-3 pt-1">
                 <button
                   type="button"
                   onClick={() => {
                     soundFX.playGavelStrike();
-                    onRuleObjection('SUSTAINED');
+                    onRespondStrike('AGREE');
                   }}
-                  className="py-3 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold cursor-pointer"
+                  className="py-2.5 px-4 rounded-lg bg-red-600 hover:bg-red-500 text-white text-sm font-semibold cursor-pointer"
                 >
-                  Sustained
+                  Agree to Strike
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    soundFX.playGavelStrike();
-                    onRuleObjection('OVERRULED');
-                  }}
-                  className="py-3 px-4 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100 text-sm font-semibold cursor-pointer"
+                  onClick={() => onRespondStrike('DECLINE')}
+                  className="py-2.5 px-4 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100 text-sm font-semibold cursor-pointer"
                 >
-                  Overruled
+                  Decline
                 </button>
               </div>
             ) : (
               <p className="text-xs font-mono text-amber-300">
-                Waiting for Judge {room.seats.judge.name} to rule...
+                Waiting for opposing counsel to confirm or decline...
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Pending Settlement Offer */}
+      {room.pendingSettlement && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="w-full max-w-md bg-[#131C2E] border border-emerald-500/70 rounded-xl p-6 text-center space-y-5 shadow-2xl">
+            <div className="space-y-1.5">
+              <p className="text-xs font-mono uppercase tracking-wider text-emerald-300">
+                Settlement Offer on the Table
+              </p>
+              <h2 className="font-display text-2xl font-semibold text-slate-50">
+                {room.pendingSettlement.offeredBy === 'plaintiff'
+                  ? `${room.seats.plaintiff.name} (Plaintiff)`
+                  : `${room.seats.defense.name} (Defense)`}{' '}
+                Offers Terms
+              </h2>
+              <p className="p-3 rounded-lg bg-slate-900 border border-slate-800 text-sm text-slate-200">
+                {room.pendingSettlement.terms}
+              </p>
+            </div>
+
+            {counselSide && role !== room.pendingSettlement.offeredBy ? (
+              <div className="grid grid-cols-2 gap-3 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundFX.playGavelStrike();
+                    onRespondSettlement('ACCEPT');
+                  }}
+                  className="py-3 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold cursor-pointer"
+                >
+                  Accept Settlement
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onRespondSettlement('REJECT')}
+                  className="py-3 px-4 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100 text-sm font-semibold cursor-pointer"
+                >
+                  Reject Offer
+                </button>
+              </div>
+            ) : (
+              <p className="text-xs font-mono text-emerald-300">
+                Waiting for{' '}
+                {room.pendingSettlement.offeredBy === 'plaintiff'
+                  ? room.seats.defense.name
+                  : room.seats.plaintiff.name}{' '}
+                to respond...
               </p>
             )}
           </div>
