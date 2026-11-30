@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ArrowRight,
   Plus,
@@ -30,8 +30,8 @@ interface TitleMenuProps {
   onStartTrial: () => void;
   onOpenCustomCase: () => void;
   onGenerateImprovCase: (tone: CaseTone) => void;
-  onCreateMultiRoom: () => void;
-  onJoinMultiRoom: (code: string) => void;
+  onCreateMultiRoom: () => Promise<void> | void;
+  onJoinMultiRoom: (code: string) => Promise<void> | void;
   roomError: string;
   history: RoundHistoryItem[];
 }
@@ -57,6 +57,13 @@ export function TitleMenu({
   const [playMode, setPlayMode] = useState<PlayMode>('PASS_AND_PLAY');
   const [toneFilter, setToneFilter] = useState<'All' | CaseTone>('All');
   const [joinCode, setJoinCode] = useState('');
+  const [multiBusy, setMultiBusy] = useState<'create' | 'join' | null>(null);
+
+  useEffect(() => {
+    if (roomError) {
+      setPlayMode('MULTI_DEVICE');
+    }
+  }, [roomError]);
 
   const filteredCases =
     toneFilter === 'All' ? cases : cases.filter((c) => c.tone === toneFilter);
@@ -251,21 +258,37 @@ export function TitleMenu({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <button
                     type="button"
-                    onClick={onCreateMultiRoom}
-                    className="py-3 px-4 rounded-lg bg-amber-400 text-slate-950 hover:bg-amber-300 text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                    disabled={multiBusy !== null}
+                    onClick={async () => {
+                      setMultiBusy('create');
+                      try {
+                        await onCreateMultiRoom();
+                      } finally {
+                        setMultiBusy(null);
+                      }
+                    }}
+                    className="py-3 px-4 rounded-lg bg-amber-400 text-slate-950 hover:bg-amber-300 disabled:opacity-60 text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
                   >
                     <Smartphone className="w-4 h-4" />
                     <span>
-                      {trialFormat === 'OPEN_VERDICT_2P'
-                        ? 'Create 2-Phone Room'
-                        : 'Create 3-Phone Room'}
+                      {multiBusy === 'create'
+                        ? 'Creating Room...'
+                        : trialFormat === 'OPEN_VERDICT_2P'
+                          ? 'Create 2-Phone Room'
+                          : 'Create 3-Phone Room'}
                     </span>
                   </button>
 
                   <form
-                    onSubmit={(e) => {
+                    onSubmit={async (e) => {
                       e.preventDefault();
-                      onJoinMultiRoom(joinCode);
+                      if (multiBusy !== null) return;
+                      setMultiBusy('join');
+                      try {
+                        await onJoinMultiRoom(joinCode);
+                      } finally {
+                        setMultiBusy(null);
+                      }
                     }}
                     className="flex items-center gap-2"
                   >
@@ -279,9 +302,10 @@ export function TitleMenu({
                     />
                     <button
                       type="submit"
-                      className="px-4 py-3 rounded-lg bg-slate-800 border border-slate-700 text-slate-100 hover:bg-slate-700 text-sm font-semibold shrink-0 cursor-pointer"
+                      disabled={multiBusy !== null}
+                      className="px-4 py-3 rounded-lg bg-slate-800 border border-slate-700 text-slate-100 hover:bg-slate-700 disabled:opacity-60 text-sm font-semibold shrink-0 cursor-pointer"
                     >
-                      Join
+                      {multiBusy === 'join' ? 'Joining...' : 'Join'}
                     </button>
                   </form>
                 </div>
